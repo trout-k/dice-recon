@@ -1,0 +1,359 @@
+/* Dice Recon Foundry VTT Module Styles */
+
+.dice-recon-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 8px;
+  margin-top: 4px;
+  border-radius: 12px;
+  font-size: 0.72rem;
+  font-family: var(--font-mono, monospace);
+  cursor: pointer;
+  user-select: none;
+  transition: all 0.2s ease;
+}
+
+.dice-recon-pill .pill-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  display: inline-block;
+}
+
+.dice-recon-pill.connected,
+.dice-recon-pill.dormant {
+  background: rgba(56, 189, 248, 0.12);
+  border: 1px solid rgba(56, 189, 248, 0.4);
+  color: #38bdf8;
+}
+
+.dice-recon-pill.connected .pill-dot,
+.dice-recon-pill.dormant .pill-dot {
+  background: #38bdf8;
+  box-shadow: 0 0 5px rgba(56, 189, 248, 0.6);
+}
+
+.dice-recon-pill.armed {
+  background: rgba(245, 158, 11, 0.18);
+  border: 1px solid rgba(245, 158, 11, 0.5);
+  color: #fbbf24;
+  animation: diceReconPulse 1.2s infinite alternate;
+}
+
+.dice-recon-pill.armed .pill-dot {
+  background: #f59e0b;
+  box-shadow: 0 0 8px #f59e0b;
+}
+
+.dice-recon-pill.disconnected {
+  background: rgba(239, 68, 68, 0.15);
+  border: 1px solid rgba(239, 68, 68, 0.4);
+  color: #ef4444;
+}
+
+.dice-recon-pill.disconnected .pill-dot {
+  background: #ef4444;
+}
+
+/* Chat Message Badge */
+.chat-message [data-flag-dice-recon="physical"] {
+  border-left: 3px solid #f59e0b;
+}
+
+/* Dialog Physical Roll Button */
+.dice-recon-physical-btn {
+  background: linear-gradient(135deg, #f59e0b, #d97706) !important;
+  color: #0b0f17 !important;
+  font-weight: 700 !important;
+  border: 1px solid #b45309 !important;
+  border-radius: 4px !important;
+  padding: 7px 14px !important;
+  margin-top: 6px !important;
+  margin-bottom: 2px !important;
+  cursor: pointer !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 8px !important;
+  transition: all 0.2s ease !important;
+  width: 100% !important;
+  font-size: 0.95em !important;
+  line-height: 1.4 !important;
+  box-sizing: border-box !important;
+  flex-shrink: 0 !important;
+}
+
+.dice-recon-physical-btn:hover {
+  background: linear-gradient(135deg, #fbbf24, #f59e0b) !important;
+  box-shadow: 0 0 12px rgba(245, 158, 11, 0.45) !important;
+}
+
+.dice-recon-physical-btn.waiting {
+  background: linear-gradient(135deg, #d97706, #92400e) !important;
+  color: #ffffff !important;
+  border-color: #f59e0b !important;
+  box-shadow: 0 0 16px rgba(245, 158, 11, 0.65) !important;
+  animation: diceReconPulse 1.2s infinite alternate !important;
+  cursor: wait !important;
+}
+
+.dice-recon-physical-btn.success {
+  background: linear-gradient(135deg, #10b981, #059669) !important;
+  color: #ffffff !important;
+  border-color: #34d399 !important;
+  box-shadow: 0 0 14px rgba(16, 185, 129, 0.6) !important;
+}
+
+@keyframes diceReconPulse {
+  0% { opacity: 0.85; transform: scale(0.99); }
+  100% { opacity: 1.0; transform: scale(1.01); }
+}
+
+.dice-recon-waiting-box {
+  margin-top: 6px;
+  padding: 8px 12px;
+  background: rgba(15, 23, 42, 0.92);
+  border: 1px solid #f59e0b;
+  border-radius: 6px;
+  color: #fbbf24;
+  font-size: 0.82em;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.dice-recon-waiting-box .scan-link {
+  color: #38bdf8 !important;
+  text-decoration: underline !important;
+  cursor: pointer !important;
+  font-weight: 600 !important;
+}
+
+.dice-recon-waiting-box .scan-link:hover {
+  color: #7dd3fc !important;
+}
+
+.dice-recon-waiting-box .pad-link {
+  color: #f59e0b !important;
+  text-decoration: underline !important;
+  cursor: pointer !important;
+  font-weight: 600 !important;
+}
+
+.dice-recon-waiting-box .pad-link:hover {
+  color: #fbbf24 !important;
+}
+
+.dice-recon-waiting-box .cancel-link {
+  color: #94a3b8 !important;
+  text-decoration: underline !important;
+  cursor: pointer !important;
+  font-size: 0.9em !important;
+  margin-top: 2px;
+}
+
+.dice-recon-waiting-box .cancel-link:hover {
+  color: #cbd5e1 !important;
+}
+
+/* Sequential Rolling Toggle Row */
+.dice-recon-toggle-row {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  margin-top: 5px;
+  margin-bottom: 3px;
+  padding: 4px 8px;
+  background: rgba(15, 23, 42, 0.45);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 4px;
+  font-size: 0.82em;
+  color: #94a3b8;
+  box-sizing: border-box;
+}
+
+.dice-recon-toggle-label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+  user-select: none;
+  margin: 0;
+  width: 100%;
+}
+
+.dice-recon-toggle-label input[type="checkbox"] {
+  width: 15px;
+  height: 15px;
+  margin: 0;
+  accent-color: #f59e0b;
+  cursor: pointer;
+}
+
+.dice-recon-toggle-label .toggle-text {
+  font-weight: 500;
+  color: #cbd5e1;
+}
+
+.dice-recon-toggle-label:hover .toggle-text {
+  color: #f8fafc;
+}
+
+/* Waiting Box Collected Dice Badges */
+.dice-recon-collected-pills {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 5px;
+  margin: 4px 0;
+}
+
+.dice-recon-die-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 7px;
+  background: #1e293b;
+  border: 1px solid #38bdf8;
+  border-radius: 4px;
+  font-size: 0.85em;
+  font-family: var(--font-mono, monospace);
+}
+
+.dice-recon-die-badge .badge-type {
+  color: #38bdf8;
+  font-weight: bold;
+}
+
+.dice-recon-die-badge .badge-val {
+  color: #f8fafc;
+  font-weight: bold;
+}
+
+/* Universal Floating Roll Intercept HUD (Alien RPG, direct clicks, macros) */
+.dice-recon-intercept-hud {
+  position: fixed;
+  bottom: 28px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 99999;
+  background: rgba(15, 23, 42, 0.95);
+  border: 1px solid #f59e0b;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.75), 0 0 20px rgba(245, 158, 11, 0.35);
+  border-radius: 10px;
+  padding: 14px 20px;
+  color: #f8fafc;
+  font-family: var(--font-primary, sans-serif);
+  min-width: 380px;
+  max-width: 560px;
+  text-align: center;
+  backdrop-filter: blur(8px);
+  animation: diceReconSlideUp 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  box-sizing: border-box;
+}
+
+@keyframes diceReconSlideUp {
+  from { opacity: 0; transform: translate(-50%, 25px); }
+  to { opacity: 1; transform: translate(-50%, 0); }
+}
+
+.dice-recon-intercept-hud .hud-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-bottom: 1px solid rgba(245, 158, 11, 0.3);
+  padding-bottom: 6px;
+}
+
+.dice-recon-intercept-hud .hud-title {
+  font-weight: 700;
+  font-size: 1.05em;
+  color: #fbbf24;
+}
+
+.dice-recon-intercept-hud .hud-timer {
+  font-size: 0.85em;
+  color: #94a3b8;
+  font-family: var(--font-mono, monospace);
+}
+
+.dice-recon-intercept-hud .hud-body {
+  font-size: 0.9em;
+  line-height: 1.4;
+  color: #e2e8f0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.dice-recon-intercept-hud .hud-formula {
+  font-weight: bold;
+  color: #38bdf8;
+  font-size: 1.1em;
+}
+
+.dice-recon-intercept-hud .hud-prompt {
+  font-size: 0.88em;
+  color: #cbd5e1;
+}
+
+.dice-recon-intercept-hud .hud-actions {
+  display: flex;
+  gap: 8px;
+  justify-content: center;
+  margin-top: 4px;
+  flex-wrap: wrap;
+}
+
+.dice-recon-intercept-hud .hud-btn {
+  padding: 6px 14px;
+  border-radius: 5px;
+  font-size: 0.85em;
+  font-weight: 600;
+  cursor: pointer;
+  border: 1px solid transparent;
+  transition: all 0.15s ease;
+}
+
+.dice-recon-intercept-hud .hud-btn-scan {
+  background: #0284c7;
+  color: #ffffff;
+  border-color: #38bdf8;
+}
+.dice-recon-intercept-hud .hud-btn-scan:hover {
+  background: #0369a1;
+}
+
+.dice-recon-intercept-hud .hud-btn-pad {
+  background: #d97706;
+  color: #ffffff;
+  border-color: #f59e0b;
+}
+.dice-recon-intercept-hud .hud-btn-pad:hover {
+  background: #b45309;
+}
+
+.dice-recon-intercept-hud .hud-btn-skip {
+  background: rgba(51, 65, 85, 0.8);
+  color: #cbd5e1;
+  border-color: #64748b;
+}
+.dice-recon-intercept-hud .hud-btn-skip:hover {
+  background: rgba(71, 85, 105, 0.9);
+  color: #ffffff;
+}
+
+.dice-recon-pill.digital {
+  background: rgba(51, 65, 85, 0.9) !important;
+  color: #94a3b8 !important;
+  border-color: #64748b !important;
+}
+.dice-recon-pill.digital .pill-dot {
+  background: #64748b !important;
+  box-shadow: none !important;
+}
