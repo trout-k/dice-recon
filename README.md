@@ -56,3 +56,8 @@ Once running, the dashboard opens automatically at **http://localhost:8765**.
 - Runs **100% locally** on `127.0.0.1:8765` (loopback only — never exposed to your local Wi-Fi).
 - Foundry VTT connections require your per-install local pairing token.
 - User settings (camera, ROI, Discord webhooks) are stored locally in your OS application data directory.
+
+---
+
+## Use of AI
+- This software has been created using Gemini.
