@@ -59,5 +59,5 @@ Once running, the dashboard opens automatically at **http://localhost:8765**.
 
 ---
 
-## Use of AI
+## Use of AI
 - This software has been created using Gemini.
