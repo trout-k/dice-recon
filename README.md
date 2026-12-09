@@ -61,3 +61,14 @@ Once running, the dashboard opens automatically at **http://localhost:8765**.
 
 ## Use of AI
 - This software has been created partially using Gemini.
+
+--
+
+## Using your phone as a webcam:
+1. Android:
+   - For windows 11 and Android 10+, this runs natively: https://support.microsoft.com/en-us/windows/apps/phonelink/use-your-mobile-device-s-camera
+   - For other combinations of versions, and for Iphone users, Iriun webcam works: https://iriun.net. Other apps like Camo or DroidCam probably too, but I haven't tested them.
+2. MacOS:
+  - If you have an iphone, it should work natively as as webcam.
+  - For Android, I have tested Iriun and works
+  
