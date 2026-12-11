@@ -21,6 +21,7 @@
     "styles/dice-recon.css"
   ],
   "url": "https://github.com/trout-k/dice-recon",
+  "license": "https://raw.githubusercontent.com/trout-k/dice-recon/main/dice-recon/LICENSE",
   "manifest": "https://raw.githubusercontent.com/trout-k/dice-recon/main/dice-recon/module.json",
   "download": "https://github.com/trout-k/dice-recon/releases/latest/download/dice-recon.zip"
 }

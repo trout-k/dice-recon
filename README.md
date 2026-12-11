@@ -10,9 +10,9 @@ Download the latest release for your OS from the **[Releases](https://github.com
 
 | Platform | Download | How to Run |
 | :--- | :--- | :--- |
-| **macOS (Apple Silicon)** | `DiceRecon-macOS-arm64.zip` | Unzip and open `DiceRecon.app` *(first launch: right-click → **Open** if macOS Gatekeeper prompts)* |
-| **Windows (x64)** | `DiceRecon-Windows-x64.zip` | Unzip and double-click `DiceRecon.exe` *(first launch: **More info → Run anyway** if SmartScreen prompts)* |
-| **Linux (x64)** | `DiceRecon-Linux-x64.tar.gz` | Extract (`tar -xzf DiceRecon-Linux-x64.tar.gz`) and run `./DiceRecon/DiceRecon` |
+| **macOS (Apple Silicon)** | `DiceRecon-<version>-macOS-arm64.zip` | Unzip and open `DiceRecon.app` *(first launch: right-click → **Open** if macOS Gatekeeper prompts)* |
+| **Windows (x64)** | `DiceRecon-<version>-Windows-x64.zip` | Unzip and double-click `DiceRecon.exe` *(first launch: **More info → Run anyway** if SmartScreen prompts)* |
+| **Linux (x64)** | `DiceRecon-<version>-Linux-x64.tar.gz` | Extract (`tar -xzf DiceRecon-<version>-Linux-x64.tar.gz`) and run `./DiceRecon/DiceRecon` |
 
 Once running, the dashboard opens automatically at **http://localhost:8765**.
 
@@ -59,6 +59,7 @@ Once running, the dashboard opens automatically at **http://localhost:8765**.
 
 ---
 
+<<<<<<< HEAD
 ## Use of AI
 - This software has been created partially using Gemini.
 
@@ -72,3 +73,9 @@ Once running, the dashboard opens automatically at **http://localhost:8765**.
    - If you have an iphone, it should work natively as as webcam.
    - For Android, I have tested Iriun and works
   
+=======
+## License
+- **Dice Recon Desktop App & Models** (`DiceRecon.app`, `DiceRecon.exe`, Linux binary): **All Rights Reserved — Freeware** ([LICENSE](LICENSE)). Free to use for personal games, monetized streams/videos, and paid GMing. Reselling, repackaging, bundling into other products/services, mirroring, or extracting models without written permission is prohibited.
+- **Foundry VTT Companion Module** (`dice-recon/`): **MIT License** ([dice-recon/LICENSE](dice-recon/LICENSE)).
+- **Third-Party Runtime Libraries**: See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+>>>>>>> a2573d4 (added license info)

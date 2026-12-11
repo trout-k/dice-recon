@@ -1,0 +1,52 @@
+Dice Recon Desktop Companion Application — End-User License
+Copyright (c) 2026 trout-k. All Rights Reserved.
+
+SCOPE
+This license governs the Dice Recon desktop companion application (including
+compiled binaries for macOS, Windows, and Linux), its bundled machine learning
+models, and related assets (collectively, the "Application").
+
+Note: The companion Foundry VTT integration module located in the `dice-recon/`
+directory is licensed separately under the MIT License (see `dice-recon/LICENSE`).
+Bundled third-party runtime libraries remain subject to their respective open-source
+licenses (see `THIRD_PARTY_NOTICES.md`).
+
+1. GRANT OF LICENSE (FREE END-USER USAGE)
+You are granted a free, non-exclusive, non-transferable, revocable license to
+download, install, and run the Application on computers you own or control for
+tabletop gaming and related end-user activities.
+
+This expressly permits using the Application as part of:
+  - Personal and community tabletop games;
+  - Live streaming, video creation, and monetized content (e.g., Twitch, YouTube);
+  - Paid Game Master (GM) sessions.
+
+2. RESTRICTIONS (NO REPACKAGING OR COMMERCIAL REDISTRIBUTION)
+Except with prior written permission from the copyright holder, you may NOT:
+  a) Sell, resell, rent, lease, sublicense, or charge a fee for the Application
+     or for access to the Application;
+  b) Repackage, rebrand, bundle, or incorporate the Application—or any part,
+     binary, or model contained within it—into another software product, app,
+     hardware bundle, or hosted/commercial service;
+  c) Redistribute or mirror the Application outside official releases published
+     by the copyright holder;
+  d) Reverse-engineer, decompile, disassemble, decrypt, extract, or reuse the
+     bundled machine learning models, weights, or compiled binaries (except to
+     the extent such restriction is prohibited by applicable law).
+
+3. VOLUNTARY DONATIONS
+Any donations made to support the development of Dice Recon are strictly
+voluntary and do not constitute a purchase of, or grant any additional rights
+or commercial redistribution license to, the Application.
+
+4. NO WARRANTY & LIMITATION OF LIABILITY
+THE APPLICATION IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE, AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+COPYRIGHT HOLDER BE LIABLE FOR ANY CLAIM, DAMAGES, OR OTHER LIABILITY, WHETHER
+IN AN ACTION OF CONTRACT, TORT, OR OTHERWISE, ARISING FROM, OUT OF, OR IN
+CONNECTION WITH THE APPLICATION OR THE USE OR OTHER DEALINGS IN THE APPLICATION.
+
+5. CONTACT
+For commercial licensing, bundling, or redistribution inquiries, please contact
+the copyright holder via https://github.com/trout-k/dice-recon.
