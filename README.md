@@ -21,8 +21,9 @@ Once running, the dashboard opens automatically at **http://localhost:8765**.
 ## 2. Quick Camera Setup
 
 1. Select your webcam or phone camera from the top dropdown (use **Settings `⚙️` → 1920 × 1080** for best `d20` 2-digit readability).
-2. Click **📐 Draw ROI** and drag a box tightly around your dice tray.
-3. If your webcam is mounted on a monitor and shakes slightly, enable **Stabilize Camera**.
+2. **Keep camera tilt at 20° or less from straight overhead** for best accuracy (steep angles cause side faces on `d20` and `d10` dice to point more directly at the lens than the top face) and avoid direct overhead glare on glossy dice.
+3. Click **📐 Draw ROI** (box or polygon) around your dice tray.
+4. If your webcam is mounted on a monitor and shakes slightly, enable **Stabilize Camera**.
 
 ---
 
@@ -59,23 +60,20 @@ Once running, the dashboard opens automatically at **http://localhost:8765**.
 
 ---
 
-<<<<<<< HEAD
 ## Use of AI
 - This software has been created partially using Gemini.
 
---
+## Using Your Phone as a Webcam
+1. **Android:**
+   - For Windows 11 and Android 10+, this runs natively via Phone Link: https://support.microsoft.com/en-us/windows/apps/phonelink/use-your-mobile-device-s-camera
+   - For other combinations of versions (and iPhone), Iriun Webcam works well: https://iriun.net (Camo or DroidCam may also work).
+2. **macOS:**
+   - With an iPhone, Continuity Camera works natively as a webcam.
+   - For Android, Iriun Webcam works cleanly.
 
-## Using your phone as a webcam:
-1. Android:
-   - For windows 11 and Android 10+, this runs natively: https://support.microsoft.com/en-us/windows/apps/phonelink/use-your-mobile-device-s-camera
-   - For other combinations of versions, and for Iphone users, Iriun webcam works: https://iriun.net. Other apps like Camo or DroidCam probably too, but I haven't tested them.
-2. MacOS:
-   - If you have an iphone, it should work natively as as webcam.
-   - For Android, I have tested Iriun and works
-  
-=======
+---
+
 ## License
 - **Dice Recon Desktop App & Models** (`DiceRecon.app`, `DiceRecon.exe`, Linux binary): **All Rights Reserved — Freeware** ([LICENSE](LICENSE)). Free to use for personal games, monetized streams/videos, and paid GMing. Reselling, repackaging, bundling into other products/services, mirroring, or extracting models without written permission is prohibited.
 - **Foundry VTT Companion Module** (`dice-recon/`): **MIT License** ([dice-recon/LICENSE](dice-recon/LICENSE)).
 - **Third-Party Runtime Libraries**: See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
->>>>>>> a2573d4 (added license info)

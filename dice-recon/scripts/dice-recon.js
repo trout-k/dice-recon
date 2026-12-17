@@ -17,7 +17,7 @@ const VALID_DIE_SIDES = Object.freeze({
   d20: 20,
   d100: 100,
 });
-const MAX_DICE_PER_ROLL = 50;
+const MAX_DICE_PER_ROLL = 20;
 
 function escapeHtml(value) {
   return String(value ?? "")
@@ -122,10 +122,8 @@ class DiceReconClient {
     this.reconnectTimer = null;
     this.isConnected = false;
     this.detectorState = "DORMANT";
-    this.waitingDialog = null;
     this.waitingPrompt = null;
     this.physicalDiceMode = true;
-    this._skipNextIntercept = false;
     this.pendingPhysicalDice = null;
     this._pendingDiceTimer = null;
   }
@@ -192,17 +190,7 @@ class DiceReconClient {
       default: true,
     });
 
-    // 6. Dialog Physical Roll Button Toggle (Legacy)
-    game.settings.register("dice-recon", "enableLegacyDialogButton", {
-      name: "Show Injected Physical Roll Button in Dialogs (Legacy)",
-      hint: "Legacy mode: Injects a secondary 'Roll Physical Dice' button directly into dialogs. When disabled (default & recommended), all rolls in Pathfinder 2e, Alien RPG, and other systems are captured cleanly via the universal roll prompt hook.",
-      scope: "client",
-      config: true,
-      type: Boolean,
-      default: false,
-    });
-
-    // 7. Whisper to GM
+    // 6. Whisper to GM
     game.settings.register("dice-recon", "whisperGM", {
       name: "Whisper to GM",
       hint: "Send physical rolls only to the Game Master instead of public chat.",
@@ -302,7 +290,6 @@ class DiceReconClient {
         pill.remove();
       }
       this.pendingPhysicalDice = null;
-      this.waitingDialog = null;
     }
   }
 
@@ -541,9 +528,6 @@ class DiceReconClient {
             this.detectorState = data.state;
             this._updateStatus(true);
             if (data.state === "DORMANT" && data.reason === "timeout") {
-              if (this.waitingDialog) {
-                ui.notifications?.warn("Dice Recon: Roll detection timed out. Click Scan Tray Now or roll again.");
-              }
               if (this.waitingPrompt) {
                 ui.notifications?.warn("Dice Recon: Tray roll timed out. Rolled digitally.");
                 const prompt = this.waitingPrompt;
@@ -718,28 +702,17 @@ class DiceReconClient {
           return origEvaluate.apply(this, arguments);
         }
 
-        // 4. Was this roll triggered by clicking a digital button in an open dialog?
-        if (self._skipNextIntercept) {
-          self._skipNextIntercept = false;
-          return origEvaluate.apply(this, arguments);
-        }
-
-        // 5. Are there already pending physical dice? (From dialog or pre-roll buffer)
+        // 4. Are there already pending physical dice? (From pre-roll buffer)
         if (self.pendingPhysicalDice && self.pendingPhysicalDice.length > 0) {
           return origEvaluate.apply(this, arguments);
         }
 
-        // 6. Is an active waiting dialog currently open?
-        if (self.waitingDialog) {
-          return origEvaluate.apply(this, arguments);
-        }
-
-        // 7. Is another intercept prompt already running?
+        // 5. Is another intercept prompt already running?
         if (self.waitingPrompt) {
           return origEvaluate.apply(this, arguments);
         }
 
-        // 8. Is roll interception enabled in settings and physical mode active?
+        // 6. Is roll interception enabled in settings and physical mode active?
         const interceptEnabled = game.settings.get("dice-recon", "interceptDirectRolls") ?? true;
         if (!interceptEnabled || self.physicalDiceMode === false) {
           return origEvaluate.apply(this, arguments);
@@ -1094,483 +1067,6 @@ class DiceReconClient {
     };
   }
 
-  /**
-   * Resizes a dialog window so that all elements (including the physical roll button)
-   * fit on screen without vertical scrolling.
-   */
-  _autoResizeDialog(app, root) {
-    if (!app && !root) return;
-
-    const doResize = () => {
-      const windowApp =
-        (app?.element instanceof HTMLElement ? app.element : app?.element?.[0]) ||
-        root?.closest?.(".window-app, .application");
-
-      if (!windowApp) return;
-
-      // 1. Tell Foundry to recalculate window height dynamically based on contents
-      if (typeof app?.setPosition === "function") {
-        try {
-          app.setPosition({ height: "auto" });
-        } catch (_) {}
-      }
-
-      // 2. Measure actual scroll overflow on .window-content or windowApp
-      const windowContent = windowApp.querySelector?.(".window-content") || windowApp;
-      if (windowContent) {
-        const overflow = windowContent.scrollHeight - windowContent.clientHeight;
-        if (overflow > 1) {
-          const currentHeight = windowApp.offsetHeight || windowApp.getBoundingClientRect().height;
-          const targetHeight = Math.ceil(currentHeight + overflow + 8);
-
-          if (typeof app?.setPosition === "function") {
-            try {
-              app.setPosition({ height: targetHeight });
-            } catch (_) {
-              windowApp.style.height = `${targetHeight}px`;
-            }
-          } else {
-            windowApp.style.height = `${targetHeight}px`;
-          }
-        }
-      }
-
-      // 3. Keep window within viewport bounds so both buttons stay visible
-      const rect = windowApp.getBoundingClientRect();
-      if (rect.bottom > window.innerHeight) {
-        const overflowBottom = rect.bottom - window.innerHeight + 16;
-        const currentTop = parseFloat(windowApp.style.top) || rect.top;
-        const newTop = Math.max(10, currentTop - overflowBottom);
-        if (typeof app?.setPosition === "function") {
-          try {
-            app.setPosition({ top: newTop });
-          } catch (_) {
-            windowApp.style.top = `${newTop}px`;
-          }
-        } else {
-          windowApp.style.top = `${newTop}px`;
-        }
-      }
-    };
-
-    // Execute immediately and in subsequent frames to catch font/CSS reflows
-    doResize();
-    if (typeof requestAnimationFrame === "function") {
-      requestAnimationFrame(doResize);
-    }
-    setTimeout(doResize, 35);
-    setTimeout(doResize, 100);
-  }
-
-  /**
-   * Identifies the dice required by the current roll dialog (e.g. 2d8, 1d20, 1d12+1d6).
-   */
-  _extractNeededDice(app, root) {
-    const needed = [];
-
-    // 1. PF2e DamageModifierDialog: inspect app.formulaData
-    if (app?.formulaData) {
-      const base = app.formulaData.base || [];
-      for (const b of base) {
-        const count = Number(b.diceNumber) || 1;
-        const faces = parseInt(String(b.dieSize || "d6").replace("d", ""), 10) || 6;
-        for (let i = 0; i < count; i++) {
-          needed.push({ type: `d${faces}`, faces });
-        }
-      }
-      const extraDice = app.formulaData.dice || [];
-      for (const d of extraDice) {
-        if (d.enabled && !d.ignored) {
-          const count = Number(d.diceNumber) || 1;
-          const faces = parseInt(String(d.dieSize || "d6").replace("d", ""), 10) || 6;
-          for (let i = 0; i < count; i++) {
-            needed.push({ type: `d${faces}`, faces });
-          }
-        }
-      }
-      if (needed.length > 0) return needed;
-    }
-
-    // 2. PF2e CheckModifiersDialog: check app.check or rollTwice (Fortune/Misfortune)
-    if (
-      app?.check ||
-      root.classList?.contains("roll-modifiers-dialog") ||
-      root.querySelector?.(".modifiers-dialog, .check-modifiers-content")
-    ) {
-      const isDamage =
-        root.querySelector?.(".damage-dialog, .modifier-container.dice") ||
-        app?.constructor?.name?.includes("Damage");
-      if (!isDamage) {
-        const rollTwiceInput = root.querySelector?.('input[name="rollTwice"]:checked');
-        const rollTwiceVal = rollTwiceInput ? rollTwiceInput.value : app?.context?.rollTwice;
-        const isFortuneOrMisfortune = rollTwiceVal === "keep-higher" || rollTwiceVal === "keep-lower";
-        const count = isFortuneOrMisfortune ? 2 : 1;
-        for (let i = 0; i < count; i++) {
-          needed.push({ type: "d20", faces: 20 });
-        }
-        return needed;
-      }
-    }
-
-    // 3. Scan submit button text and inputs for formula notation like "2d8", "1d12+2d6"
-    const submitBtn = root.querySelector?.(
-      "button[type=submit], button.roll, .dialog-buttons button.default, .dialog-buttons button"
-    );
-    const formulaInput = root.querySelector?.('input[name="formula"], input.formula');
-    const textSources = [
-      formulaInput?.value,
-      submitBtn?.textContent,
-      app?.data?.formula,
-      app?.roll?.formula,
-      root.querySelector?.(".base-damage .value")?.textContent,
-    ].filter(Boolean);
-
-    for (const text of textSources) {
-      const diceRegex = /(\d*)d(\d+)/gi;
-      let match;
-      let foundInText = false;
-      while ((match = diceRegex.exec(text)) !== null) {
-        const count = parseInt(match[1], 10) || 1;
-        const faces = parseInt(match[2], 10);
-        if (faces && count > 0) {
-          foundInText = true;
-          for (let i = 0; i < Math.min(count, 50); i++) {
-            needed.push({ type: `d${faces}`, faces });
-          }
-        }
-      }
-      if (foundInText && needed.length > 0) return needed;
-    }
-
-    // 4. Default fallback: 1d20
-    return [{ type: "d20", faces: 20 }];
-  }
-
-  /**
-   * Injects the "Roll Physical Dice" button into modifier / check dialogs.
-   */
-  injectPhysicalButton(app, html) {
-    if (!this.isModuleActiveForCurrentUser()) return;
-    const enableLegacy = Boolean(game.settings.get("dice-recon", "enableLegacyDialogButton"));
-    if (!enableLegacy) return;
-
-    const root = html instanceof HTMLElement ? html : html[0] || null;
-    if (!root) return;
-
-    if (root.querySelector(".dice-recon-physical-btn")) return;
-
-    // Find the submit/roll button in the dialog (e.g. in PF2e CheckModifiersDialog, generic Dialog, or DialogV2)
-    const submitBtn = root.querySelector(
-      "button[type=submit], button.roll, .dialog-buttons button.default, .dialog-buttons button, button[data-action=roll], button[data-action=ok], footer button"
-    );
-    if (!submitBtn) return;
-
-    submitBtn.addEventListener("click", () => {
-      this._skipNextIntercept = true;
-      setTimeout(() => {
-        this._skipNextIntercept = false;
-      }, 2000);
-    });
-
-    const form = root.tagName === "FORM" ? root : root.querySelector("form");
-
-    // 1. Create the physical roll button
-    const btn = document.createElement("button");
-    btn.type = "button";
-    btn.className = "dice-recon-physical-btn";
-    btn.innerHTML = `<span class="btn-icon">🎲</span> <span class="btn-text">Roll Physical Dice</span>`;
-
-    // 2. Create the Sequential Rolling toggle row
-    const defaultSequential = game.settings.get("dice-recon", "defaultSequential") ?? true;
-    const toggleRow = document.createElement("div");
-    toggleRow.className = "dice-recon-toggle-row";
-    toggleRow.innerHTML = `
-      <label class="dice-recon-toggle-label" title="Sequential: Wait for all required dice to be rolled across multiple throws. Pad with random: Take what is in the tray and randomly roll the rest.">
-        <input type="checkbox" class="dice-recon-sequential-chk" ${defaultSequential ? "checked" : ""} />
-        <span class="toggle-text">Sequential Rolling (Wait for all dice)</span>
-      </label>
-    `;
-    const sequentialChk = toggleRow.querySelector(".dice-recon-sequential-chk");
-
-    let waitingBox = null;
-    let collectedDice = [];
-
-    const cancelWaiting = () => {
-      if (this.waitingDialog && this.waitingDialog.app === app) {
-        this.waitingDialog = null;
-      }
-      this.cancelRollEvaluation();
-      collectedDice = [];
-      btn.classList.remove("waiting", "success");
-      btn.innerHTML = `<span class="btn-icon">🎲</span> <span class="btn-text">Roll Physical Dice</span>`;
-      if (waitingBox) {
-        waitingBox.remove();
-        waitingBox = null;
-        this._autoResizeDialog(app, root);
-      }
-    };
-
-    const submitCollectedRoll = (finalDice) => {
-      if (this.waitingDialog && this.waitingDialog.app === app) {
-        this.waitingDialog = null;
-      }
-      this.cancelRollEvaluation(); // Disarm detector back to DORMANT now that roll is finished!
-      btn.classList.remove("waiting");
-      btn.classList.add("success");
-      const summaryStr =
-        finalDice.length > 0 ? finalDice.map((d) => `${d.type}=${d.value}`).join(", ") : "Digital Pad";
-      btn.innerHTML = `<span class="btn-icon">✓</span> <span class="btn-text">Rolled ${escapeHtml(summaryStr)}!</span>`;
-
-      if (waitingBox) {
-        waitingBox.remove();
-        waitingBox = null;
-      }
-
-      this.pendingPhysicalDice = [...finalDice];
-
-      clearTimeout(this._pendingDiceTimer);
-      this._pendingDiceTimer = setTimeout(() => {
-        this.pendingPhysicalDice = null;
-      }, 8000);
-
-      setTimeout(() => {
-        if (form && form.requestSubmit) {
-          try {
-            form.requestSubmit(submitBtn);
-          } catch (_) {
-            submitBtn.click();
-          }
-        } else {
-          submitBtn.click();
-        }
-      }, 150);
-    };
-
-    const renderWaitingBoxContent = (neededDice) => {
-      if (!waitingBox) return;
-
-      // Group needed dice into a summary like "2d8 + 1d6"
-      const neededCounts = {};
-      for (const n of neededDice) {
-        neededCounts[n.type] = (neededCounts[n.type] || 0) + 1;
-      }
-      const neededSummary = Object.entries(neededCounts)
-        .map(([type, count]) => `${count}${type}`)
-        .join(" + ");
-
-      // Calculate remaining needed dice
-      const remainingNeeded = [...neededDice];
-      for (const c of collectedDice) {
-        const idx = remainingNeeded.findIndex((r) => r.faces === c.faces || r.type === c.type);
-        if (idx !== -1) remainingNeeded.splice(idx, 1);
-      }
-      const remainingCounts = {};
-      for (const r of remainingNeeded) {
-        remainingCounts[r.type] = (remainingCounts[r.type] || 0) + 1;
-      }
-      const remainingSummary =
-        Object.entries(remainingCounts)
-          .map(([type, count]) => `${count}${type}`)
-          .join(" + ") || "none";
-
-      let collectedHtml = "";
-      if (collectedDice.length > 0) {
-        collectedHtml = `
-          <div class="dice-recon-collected-pills">
-            ${collectedDice
-              .map(
-                (d) => `
-              <span class="dice-recon-die-badge">
-                <span class="badge-type">${d.type.toUpperCase()}</span>
-                <span class="badge-val">${d.value}</span>
-              </span>
-            `
-              )
-              .join("")}
-          </div>
-        `;
-      }
-
-      const isSequential = sequentialChk.checked;
-      let promptText = "🎲 Roll your dice in the tray!";
-      let padActionHtml = "";
-
-      if (isSequential && neededDice.length > 1) {
-        if (collectedDice.length > 0) {
-          promptText = `⏳ Rolled ${collectedDice.length} of ${neededDice.length}. <strong>Roll remaining: ${remainingSummary}</strong>`;
-          padActionHtml = `<span><a class="pad-link">🎲 Submit Now (Pad Remaining with Random)</a></span>`;
-        } else {
-          promptText = `🎲 Roll <strong>${neededSummary}</strong> (Sequential Rolling active)`;
-        }
-      }
-
-      waitingBox.innerHTML = `
-        <span>${promptText}</span>
-        ${collectedHtml}
-        <span><a class="scan-link">⚡ Or click here to Scan Tray Now</a></span>
-        ${padActionHtml}
-        <span><a class="cancel-link">Cancel</a></span>
-      `;
-
-      waitingBox.querySelector(".scan-link")?.addEventListener("click", (ev) => {
-        ev.preventDefault();
-        this.triggerScan();
-      });
-
-      waitingBox.querySelector(".pad-link")?.addEventListener("click", (ev) => {
-        ev.preventDefault();
-        submitCollectedRoll(collectedDice);
-      });
-
-      waitingBox.querySelector(".cancel-link")?.addEventListener("click", (ev) => {
-        ev.preventDefault();
-        cancelWaiting();
-      });
-
-      this._autoResizeDialog(app, root);
-    };
-
-    // If user unchecks sequential while waiting and already has collected dice, they can submit immediately
-    sequentialChk.addEventListener("change", () => {
-      if (this.waitingDialog && this.waitingDialog.app === app) {
-        if (!sequentialChk.checked && collectedDice.length > 0) {
-          submitCollectedRoll(collectedDice);
-        } else {
-          const needed = this._extractNeededDice(app, root);
-          renderWaitingBoxContent(needed);
-        }
-      }
-    });
-
-    btn.addEventListener("click", (e) => {
-      e.preventDefault();
-      e.stopPropagation();
-
-      // If already waiting on this dialog, clicking again cancels
-      if (this.waitingDialog && this.waitingDialog.app === app) {
-        cancelWaiting();
-        return;
-      }
-
-      // Extract required dice
-      const neededDice = this._extractNeededDice(app, root);
-      collectedDice = [];
-
-      // Request detector to wake up and start evaluating frames
-      this.requestRollEvaluation(60);
-
-      // Enter waiting state
-      btn.classList.add("waiting");
-      btn.innerHTML = `<span class="btn-icon">🎲</span> <span class="btn-text">Waiting for Tray Roll...</span>`;
-
-      if (!waitingBox) {
-        waitingBox = document.createElement("div");
-        waitingBox.className = "dice-recon-waiting-box";
-        toggleRow.insertAdjacentElement("afterend", waitingBox);
-      }
-      renderWaitingBoxContent(neededDice);
-
-      // Register this dialog as actively awaiting a physical roll
-      this.waitingDialog = {
-        app,
-        form,
-        submitBtn,
-        cancelWaiting,
-        onRollReceived: (rollData) => {
-          const isSequential = sequentialChk.checked;
-          const incoming = [...rollData.dice];
-
-          if (!isSequential) {
-            // Sequential is OFF -> immediately fulfill with incoming dice and pad remainder
-            submitCollectedRoll(incoming);
-            return;
-          }
-
-          const needed = this._extractNeededDice(app, root);
-
-          // If the tray currently contains enough dice to fulfill all needed dice, submit immediately!
-          if (incoming.length >= needed.length) {
-            submitCollectedRoll(incoming);
-            return;
-          }
-
-          // If incoming includes previously collected dice (user left dice in tray), only take the newly added dice
-          let newDiceFromThrow = [...incoming];
-          if (collectedDice.length > 0 && incoming.length > collectedDice.length) {
-            const tempCollected = [...collectedDice];
-            const filteredIncoming = [];
-            for (const inc of incoming) {
-              const prevIdx = tempCollected.findIndex((c) => c.type === inc.type && c.value === inc.value);
-              if (prevIdx !== -1) {
-                tempCollected.splice(prevIdx, 1);
-              } else {
-                filteredIncoming.push(inc);
-              }
-            }
-            if (filteredIncoming.length > 0) {
-              newDiceFromThrow = filteredIncoming;
-            }
-          }
-
-          // Sequential is ON -> match new dice against unfulfilled needed dice
-          const remainingNeeded = [...needed];
-          for (const c of collectedDice) {
-            const idx = remainingNeeded.findIndex((r) => r.faces === c.faces || r.type === c.type);
-            if (idx !== -1) remainingNeeded.splice(idx, 1);
-          }
-
-          for (const inc of newDiceFromThrow) {
-            let incFaces = 20;
-            if (inc.type === "d4") incFaces = 4;
-            else if (inc.type === "d6") incFaces = 6;
-            else if (inc.type === "d8") incFaces = 8;
-            else if (inc.type === "d10") incFaces = 10;
-            else if (inc.type === "d100") incFaces = 100;
-            else if (inc.type === "d12") incFaces = 12;
-            else if (inc.type === "d20") incFaces = 20;
-
-            const val = typeof inc.value === "number" ? inc.value : parseInt(inc.val_str, 10) || 1;
-            const dieObj = { type: inc.type, faces: incFaces, value: val, val_str: String(val) };
-
-            const matchIdx = remainingNeeded.findIndex((r) => r.faces === incFaces || r.type === inc.type);
-            if (matchIdx !== -1) {
-              remainingNeeded.splice(matchIdx, 1);
-              collectedDice.push(dieObj);
-            } else if (remainingNeeded.length > 0) {
-              remainingNeeded.splice(0, 1);
-              collectedDice.push(dieObj);
-            } else {
-              collectedDice.push(dieObj);
-            }
-          }
-
-          if (remainingNeeded.length === 0 || collectedDice.length >= needed.length) {
-            // All dice fulfilled! Submit!
-            submitCollectedRoll(collectedDice);
-          } else {
-            // More dice needed -> keep waiting, re-arm detector for next throw
-            this.requestRollEvaluation(60);
-            renderWaitingBoxContent(needed);
-          }
-        },
-      };
-    });
-
-    // Clean up when the dialog closes
-    const origClose = app.close.bind(app);
-    app.close = async (...args) => {
-      cancelWaiting();
-      return origClose(...args);
-    };
-
-    // Insert button and toggle row after the native Roll button
-    submitBtn.insertAdjacentElement("afterend", toggleRow);
-    submitBtn.insertAdjacentElement("afterend", btn);
-
-    // Auto-resize dialog to guarantee both buttons fit on screen without scrolling
-    this._autoResizeDialog(app, root);
-  }
-
   async _handleRollEvent(rawData) {
     if (!this.isModuleActiveForCurrentUser()) return;
     const data = this._sanitizeRollEvent(rawData);
@@ -1580,21 +1076,14 @@ class DiceReconClient {
 
     console.log("[DiceRecon] Physical roll detected by tray scanner:", data);
 
-    // 1. If a dialog is actively waiting for this physical roll, fulfill it and skip standalone chat post!
-    if (this.waitingDialog) {
-      console.log("[DiceRecon] Passing physical roll to active dialog:", data.summary);
-      this.waitingDialog.onRollReceived(data);
-      return;
-    }
-
-    // 2. If a direct roll intercept prompt is active, fulfill it!
+    // 1. If a direct roll intercept prompt is active, fulfill it!
     if (this.waitingPrompt) {
       console.log("[DiceRecon] Passing physical roll to active intercept prompt:", data.summary);
       this.waitingPrompt.onRollReceived(data);
       return;
     }
 
-    // 3. Pre-Roll Buffer: Store physical dice in buffer so next sheet click consumes them immediately
+    // 2. Pre-Roll Buffer: Store physical dice in buffer so next sheet click consumes them immediately
     this.pendingPhysicalDice = [...data.dice];
     clearTimeout(this._pendingDiceTimer);
     this._pendingDiceTimer = setTimeout(() => {
@@ -1737,36 +1226,5 @@ Hooks.once("ready", () => {
 Hooks.on("renderChatLog", () => {
   if (window.diceRecon) {
     window.diceRecon._createStatusPill();
-  }
-});
-
-// Dialog Hooks: Inject "Roll Physical Dice" button into check and roll dialogs
-Hooks.on("renderCheckModifiersDialog", (app, html) => {
-  window.diceRecon?.injectPhysicalButton(app, html);
-});
-
-Hooks.on("renderDialog", (app, html) => {
-  window.diceRecon?.injectPhysicalButton(app, html);
-});
-
-Hooks.on("renderRollConfigurationDialog", (app, html) => {
-  window.diceRecon?.injectPhysicalButton(app, html);
-});
-
-Hooks.on("renderApplication", (app, html) => {
-  if (app?.options?.classes?.some((c) => c.includes("modifier") || c.includes("roll") || c.includes("check"))) {
-    window.diceRecon?.injectPhysicalButton(app, html);
-  }
-});
-
-// Foundry v12 / v14 DialogV2 Hooks (e.g. Alien RPG right-click modifier dialog)
-Hooks.on("renderDialogV2", (app, element) => {
-  window.diceRecon?.injectPhysicalButton(app, element);
-});
-
-Hooks.on("renderApplicationV2", (app, element) => {
-  const classes = app?.options?.classes || [];
-  if (classes.some((c) => c.includes("dialog") || c.includes("modifier") || c.includes("roll") || c.includes("check"))) {
-    window.diceRecon?.injectPhysicalButton(app, element);
   }
 });
