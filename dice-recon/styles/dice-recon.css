@@ -253,47 +253,61 @@
 
 .dice-recon-snap-card {
   position: relative;
-  display: block;
+  display: flex;
+  align-items: center;
+  justify-content: center;
   width: 100%;
-  padding: 0;
+  height: auto !important;
+  min-height: 0;
+  max-height: none;
+  padding: 8px;
   margin: 0;
-  border: 1px solid rgba(245, 158, 11, 0.45);
-  border-radius: 6px;
+  border: 1px solid rgba(245, 158, 11, 0.35);
+  border-radius: 8px;
   overflow: hidden;
-  background: #0f172a;
+  background: rgba(15, 23, 42, 0.22);
   cursor: zoom-in;
   line-height: 0;
-  transition: border-color 0.15s ease, transform 0.15s ease;
+  box-sizing: border-box;
+  transition: border-color 0.15s ease, transform 0.15s ease, background 0.15s ease;
+}
+
+.dice-recon-snap-card:focus-visible {
+  outline: 2px solid #fbbf24;
+  outline-offset: 1px;
 }
 
 .dice-recon-snap-card:hover {
   border-color: #fbbf24;
+  background: rgba(15, 23, 42, 0.38);
   transform: translateY(-1px);
-  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.35);
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.3);
 }
 
 .dice-recon-snap-card img {
   display: block;
-  width: 100%;
+  width: auto;
+  max-width: 100%;
   height: auto;
-  object-fit: cover;
+  object-fit: contain;
   border: none !important;
+  filter: drop-shadow(0 3px 6px rgba(0, 0, 0, 0.55));
 }
 
 .dice-recon-chat-snapshots.mode-thumbnail.single-throw .dice-recon-snap-card img {
-  max-height: 115px;
+  max-height: 220px;
 }
 
 .dice-recon-chat-snapshots.mode-thumbnail.multi-throw .dice-recon-snap-card img {
-  max-height: 84px;
+  max-height: 145px;
 }
 
 .dice-recon-chat-snapshots.mode-expanded.single-throw .dice-recon-snap-card img {
-  max-height: 260px;
+  max-height: 360px;
 }
 
 .dice-recon-chat-snapshots.mode-expanded.multi-throw .dice-recon-snap-card img {
-  max-height: 150px;
+  max-height: 220px;
 }
 
 .dice-recon-snap-badge {
@@ -340,9 +354,12 @@
   display: block;
   max-width: 100%;
   max-height: 76vh;
+  padding: 16px;
   object-fit: contain;
   background: #020617;
   border: none !important;
+  box-sizing: border-box;
+  filter: drop-shadow(0 6px 16px rgba(0, 0, 0, 0.75));
 }
 
 .dice-recon-lightbox-footer {

@@ -1399,8 +1399,9 @@ class DiceReconClient {
     grid.className = "dice-recon-snap-grid";
 
     snapshots.forEach((snap, idx) => {
-      const card = document.createElement("button");
-      card.type = "button";
+      const card = document.createElement("div");
+      card.setAttribute("role", "button");
+      card.tabIndex = 0;
       card.className = "dice-recon-snap-card";
       card.title = snap.summary
         ? `Throw ${idx + 1}: ${snap.summary} — Click to enlarge`
@@ -1419,10 +1420,16 @@ class DiceReconClient {
         card.appendChild(badge);
       }
 
-      card.addEventListener("click", (e) => {
+      const openLightbox = (e) => {
         e.preventDefault();
         e.stopPropagation();
         this._openSnapshotLightbox(snapshots, idx);
+      };
+      card.addEventListener("click", openLightbox);
+      card.addEventListener("keydown", (e) => {
+        if (e.key === "Enter" || e.key === " ") {
+          openLightbox(e);
+        }
       });
 
       grid.appendChild(card);
