@@ -19,8 +19,8 @@ const VALID_DIE_SIDES = Object.freeze({
 });
 const MAX_DICE_PER_ROLL = 20;
 const MAX_SNAPSHOTS_PER_ROLL = 6;
-const MAX_SNAPSHOT_URI_CHARS = 160000;
-const VALID_SNAPSHOT_URI_RE = /^data:image\/(webp|jpeg);base64,[A-Za-z0-9+/=]+$/;
+const MAX_SNAPSHOT_URI_CHARS = 180000;
+const VALID_SNAPSHOT_URI_RE = /^data:image\/(webp|png|jpeg);base64,[A-Za-z0-9+/=]+$/;
 
 function sanitizeSnapshotUri(value) {
   if (typeof value !== "string") return null;
@@ -448,7 +448,11 @@ class DiceReconClient {
       return null;
     }
     const cleanDice = [];
-    for (const d of raw.dice.slice(0, MAX_DICE_PER_ROLL)) {
+    const rawDieSnaps = Array.isArray(raw.die_snapshots) ? raw.die_snapshots : [];
+    const cleanDieSnaps = [];
+    const rawDiceSlice = raw.dice.slice(0, MAX_DICE_PER_ROLL);
+    for (let i = 0; i < rawDiceSlice.length; i++) {
+      const d = rawDiceSlice[i];
       if (!d || typeof d !== "object") continue;
       const dtype = String(d.type || "").trim().toLowerCase();
       const sides = VALID_DIE_SIDES[dtype];
@@ -463,6 +467,7 @@ class DiceReconClient {
         val_str: String(parsedVal),
         confidence: conf,
       });
+      cleanDieSnaps.push(sanitizeSnapshotUri(rawDieSnaps[i]));
     }
     if (cleanDice.length === 0) return null;
 
@@ -482,6 +487,7 @@ class DiceReconClient {
       formula,
       summary,
       snapshot,
+      die_snapshots: cleanDieSnaps,
     };
   }
 
@@ -782,9 +788,20 @@ class DiceReconClient {
             roll: rollInstance,
             needed,
             evalArgs,
-            onComplete: async (physicalDice, snapshots = []) => {
+            onComplete: async (physicalDice, snapshots = [], dieSnaps = []) => {
               self.pendingPhysicalDice = [...physicalDice];
-              self._queueChatSnapshots(snapshots);
+              let finalSnaps = snapshots;
+              const snapMode = game.settings.get("dice-recon", "rollSnapshotMode") || "thumbnail";
+              if (snapMode !== "off" && Array.isArray(dieSnaps) && dieSnaps.some(Boolean)) {
+                const summary = physicalDice
+                  .map((d) => `${d.type}=${d.value ?? d.val_str ?? "?"}`)
+                  .join(" + ");
+                const stitched = await self._stitchDieSnapshots(dieSnaps, summary);
+                if (stitched) {
+                  finalSnaps = [stitched];
+                }
+              }
+              self._queueChatSnapshots(finalSnaps);
               try {
                 const res = await origEvaluate.apply(rollInstance, evalArgs);
                 resolve(res);
@@ -933,6 +950,7 @@ class DiceReconClient {
     const neededSummary = this._getDiceSummary(needed);
     let collectedDice = [];
     let collectedSnapshots = [];
+    let collectedDieSnaps = [];
     let isCleanedUp = false;
 
     const hud = document.createElement("div");
@@ -995,7 +1013,7 @@ class DiceReconClient {
     padBtn?.addEventListener("click", (e) => {
       e.preventDefault();
       cleanup();
-      onComplete(collectedDice, collectedSnapshots);
+      onComplete(collectedDice, collectedSnapshots, collectedDieSnaps);
     });
 
     hud.querySelector(".hud-btn-skip")?.addEventListener("click", (e) => {
@@ -1045,19 +1063,44 @@ class DiceReconClient {
       onRollReceived: (rollData) => {
         const isSequential = game.settings.get("dice-recon", "defaultSequential") ?? true;
         const incoming = [...rollData.dice];
+        const incomingSnaps = Array.isArray(rollData.die_snapshots) ? rollData.die_snapshots : [];
+        const incomingPairs = incoming.map((die, idx) => ({
+          die,
+          img: incomingSnaps[idx] || null,
+        }));
         const throwSnap = rollData.snapshot
           ? { img: rollData.snapshot, summary: rollData.summary || "" }
           : null;
 
+        const pickMatchedSnaps = (pairs, reqList) => {
+          const pool = [...pairs];
+          const picked = [];
+          for (const r of reqList) {
+            let idx = pool.findIndex((p) => p.die.faces === r.faces || p.die.type === r.type);
+            if (idx === -1 && r.faces === 100) {
+              idx = pool.findIndex((p) => p.die.type === "d10" || p.die.type === "d100");
+            }
+            if (idx !== -1) {
+              const [chosen] = pool.splice(idx, 1);
+              if (chosen.img) picked.push(chosen.img);
+            }
+          }
+          return picked;
+        };
+
         if (!isSequential) {
           cleanup();
-          onComplete(incoming, throwSnap ? [throwSnap] : []);
+          const matchedSnaps =
+            incoming.length > needed.length ? pickMatchedSnaps(incomingPairs, needed) : [];
+          onComplete(incoming, throwSnap ? [throwSnap] : [], matchedSnaps);
           return;
         }
 
         if (collectedDice.length === 0 && incoming.length >= needed.length) {
           cleanup();
-          onComplete(incoming, throwSnap ? [throwSnap] : []);
+          const matchedSnaps =
+            incoming.length > needed.length ? pickMatchedSnaps(incomingPairs, needed) : [];
+          onComplete(incoming, throwSnap ? [throwSnap] : [], matchedSnaps);
           return;
         }
 
@@ -1065,20 +1108,22 @@ class DiceReconClient {
           collectedSnapshots.push(throwSnap);
         }
 
-        let newDiceFromThrow = [...incoming];
-        if (collectedDice.length > 0 && incoming.length > collectedDice.length) {
+        let newPairsFromThrow = [...incomingPairs];
+        if (collectedDice.length > 0 && incomingPairs.length > collectedDice.length) {
           const tempCollected = [...collectedDice];
           const filteredIncoming = [];
-          for (const inc of incoming) {
-            const prevIdx = tempCollected.findIndex((c) => c.type === inc.type && c.value === inc.value);
+          for (const item of incomingPairs) {
+            const prevIdx = tempCollected.findIndex(
+              (c) => c.type === item.die.type && c.value === item.die.value
+            );
             if (prevIdx !== -1) {
               tempCollected.splice(prevIdx, 1);
             } else {
-              filteredIncoming.push(inc);
+              filteredIncoming.push(item);
             }
           }
           if (filteredIncoming.length > 0) {
-            newDiceFromThrow = filteredIncoming;
+            newPairsFromThrow = filteredIncoming;
           }
         }
 
@@ -1088,7 +1133,7 @@ class DiceReconClient {
           if (idx !== -1) remainingNeeded.splice(idx, 1);
         }
 
-        for (const inc of newDiceFromThrow) {
+        for (const { die: inc, img: incImg } of newPairsFromThrow) {
           let incFaces = 20;
           if (inc.type === "d4") incFaces = 4;
           else if (inc.type === "d6") incFaces = 6;
@@ -1105,9 +1150,11 @@ class DiceReconClient {
           if (matchIdx !== -1) {
             remainingNeeded.splice(matchIdx, 1);
             collectedDice.push(dieObj);
+            if (incImg) collectedDieSnaps.push(incImg);
           } else if (remainingNeeded.length > 0) {
             remainingNeeded.splice(0, 1);
             collectedDice.push(dieObj);
+            if (incImg) collectedDieSnaps.push(incImg);
           } else {
             collectedDice.push(dieObj);
           }
@@ -1115,7 +1162,7 @@ class DiceReconClient {
 
         if (remainingNeeded.length === 0 || collectedDice.length >= needed.length) {
           cleanup();
-          onComplete(collectedDice, collectedSnapshots);
+          onComplete(collectedDice, collectedSnapshots, collectedDieSnaps);
         } else {
           this.requestRollEvaluation(60);
           renderPromptContent();
@@ -1281,6 +1328,89 @@ class DiceReconClient {
       console.log(`[DiceRecon] Successfully posted fallback chat card: ${data.summary} = ${data.total}`);
     } catch (createErr) {
       console.error("[DiceRecon] Critical: ChatMessage.create failed to post roll:", createErr);
+    }
+  }
+
+  /**
+   * Stitches an array of per-die transparent WebP data URIs onto a single compact transparent
+   * canvas using the same balanced grid layout as the companion service, so sequential throws
+   * and single-throw rolls produce identical chat cards.
+   */
+  async _stitchDieSnapshots(dieUris, summary = "") {
+    const valid = (Array.isArray(dieUris) ? dieUris : [])
+      .map((u) => sanitizeSnapshotUri(u))
+      .filter(Boolean)
+      .slice(0, MAX_DICE_PER_ROLL);
+
+    if (valid.length === 0) return null;
+    if (valid.length === 1) {
+      return { img: valid[0], summary: String(summary || "").slice(0, 120) };
+    }
+
+    try {
+      const imgs = await Promise.all(
+        valid.map(
+          (src) =>
+            new Promise((resolve, reject) => {
+              const img = new Image();
+              img.onload = () => resolve(img);
+              img.onerror = reject;
+              img.src = src;
+            })
+        )
+      );
+
+      const n = imgs.length;
+      const cols = n <= 3 ? n : n === 4 ? 2 : n <= 9 ? 3 : n <= 16 ? 4 : 5;
+      const gap = 10;
+      const outerPad = 6;
+
+      const rows = [];
+      for (let i = 0; i < n; i += cols) {
+        rows.push(imgs.slice(i, i + cols));
+      }
+
+      const rowWidths = rows.map(
+        (row) => row.reduce((acc, im) => acc + (im.naturalWidth || im.width), 0) + gap * Math.max(0, row.length - 1)
+      );
+      const rowHeights = rows.map((row) =>
+        Math.max(...row.map((im) => im.naturalHeight || im.height))
+      );
+
+      const maxRowW = Math.max(...rowWidths);
+      const canvasW = maxRowW + outerPad * 2;
+      const canvasH = rowHeights.reduce((a, b) => a + b, 0) + gap * Math.max(0, rows.length - 1) + outerPad * 2;
+      if (canvasW <= 0 || canvasH <= 0) return null;
+
+      const canvas = document.createElement("canvas");
+      canvas.width = canvasW;
+      canvas.height = canvasH;
+      const ctx = canvas.getContext("2d");
+      if (!ctx) return null;
+      ctx.clearRect(0, 0, canvasW, canvasH);
+
+      let yCursor = outerPad;
+      for (let r = 0; r < rows.length; r++) {
+        const row = rows[r];
+        const rw = rowWidths[r];
+        const rh = rowHeights[r];
+        let xCursor = outerPad + Math.floor((maxRowW - rw) / 2);
+        for (const im of row) {
+          const w = im.naturalWidth || im.width;
+          const h = im.naturalHeight || im.height;
+          const ty = yCursor + Math.floor((rh - h) / 2);
+          ctx.drawImage(im, xCursor, ty, w, h);
+          xCursor += w + gap;
+        }
+        yCursor += rh + gap;
+      }
+
+      const stitchedUri = sanitizeSnapshotUri(canvas.toDataURL("image/webp", 0.84));
+      if (!stitchedUri) return null;
+      return { img: stitchedUri, summary: String(summary || "").slice(0, 120) };
+    } catch (err) {
+      console.warn("[DiceRecon] Could not stitch sequential die snapshots on canvas:", err);
+      return null;
     }
   }
 
