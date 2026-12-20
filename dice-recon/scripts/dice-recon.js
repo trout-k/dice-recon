@@ -18,6 +18,29 @@ const VALID_DIE_SIDES = Object.freeze({
   d100: 100,
 });
 const MAX_DICE_PER_ROLL = 20;
+const MAX_SNAPSHOTS_PER_ROLL = 6;
+const MAX_SNAPSHOT_URI_CHARS = 160000;
+const VALID_SNAPSHOT_URI_RE = /^data:image\/(webp|jpeg);base64,[A-Za-z0-9+/=]+$/;
+
+function sanitizeSnapshotUri(value) {
+  if (typeof value !== "string") return null;
+  const trimmed = value.trim();
+  if (!trimmed || trimmed.length > MAX_SNAPSHOT_URI_CHARS) return null;
+  return VALID_SNAPSHOT_URI_RE.test(trimmed) ? trimmed : null;
+}
+
+function sanitizeSnapshotList(rawList) {
+  if (!Array.isArray(rawList)) return [];
+  const out = [];
+  for (const item of rawList.slice(0, MAX_SNAPSHOTS_PER_ROLL)) {
+    if (!item || typeof item !== "object") continue;
+    const img = sanitizeSnapshotUri(item.img);
+    if (!img) continue;
+    const summary = String(item.summary || "").slice(0, 120);
+    out.push({ img, summary });
+  }
+  return out;
+}
 
 function escapeHtml(value) {
   return String(value ?? "")
@@ -126,12 +149,15 @@ class DiceReconClient {
     this.physicalDiceMode = true;
     this.pendingPhysicalDice = null;
     this._pendingDiceTimer = null;
+    this._bufferedPreRollSnapshots = [];
+    this._pendingChatSnapshots = null;
   }
 
   init() {
     this._registerSettings();
     this._hookDiceTerm();
     this._hookRollEvaluate();
+    this._hookChatSnapshots();
     this.checkActivation();
   }
 
@@ -243,6 +269,21 @@ class DiceReconClient {
       config: true,
       type: Boolean,
       default: true,
+    });
+
+    // 12. Roll Snapshot Display in Chat
+    game.settings.register("dice-recon", "rollSnapshotMode", {
+      name: "Dice Roll Snapshot in Chat",
+      hint: "Attach and display a compact WebP photo of your physical dice tray roll inside Foundry chat cards (click any thumbnail to enlarge).",
+      scope: "client",
+      config: true,
+      type: String,
+      choices: {
+        thumbnail: "Compact Thumbnail (Click to enlarge)",
+        expanded: "Expanded Image in Chat",
+        off: "Off (Do not attach or display snapshots)",
+      },
+      default: "thumbnail",
     });
   }
 
@@ -430,6 +471,7 @@ class DiceReconClient {
     const summary = cleanDice.map((d) => `${d.type}=${d.value}`).join(" + ");
     const rollId = String(raw.roll_id || "").replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 64) || `roll_${Date.now()}`;
     const ts = Number.isFinite(Number(raw.timestamp)) ? Number(raw.timestamp) : Date.now() / 1000;
+    const snapshot = sanitizeSnapshotUri(raw.snapshot);
 
     return {
       event: "roll",
@@ -439,6 +481,7 @@ class DiceReconClient {
       total,
       formula,
       summary,
+      snapshot,
     };
   }
 
@@ -606,6 +649,10 @@ class DiceReconClient {
     }
 
     const physical = this.pendingPhysicalDice.splice(matchIdx, 1)[0];
+    if (this._bufferedPreRollSnapshots && this._bufferedPreRollSnapshots.length > 0) {
+      this._queueChatSnapshots(this._bufferedPreRollSnapshots);
+      this._bufferedPreRollSnapshots = [];
+    }
     let val = typeof physical.value === "number" ? physical.value : parseInt(physical.val_str, 10);
     // Physical convention: on d10 face '0' represents 10; on d100 face '00' represents 100
     if ((val === 0 || physical.val_str === "0") && faces === 10) {
@@ -735,8 +782,9 @@ class DiceReconClient {
             roll: rollInstance,
             needed,
             evalArgs,
-            onComplete: async (physicalDice) => {
+            onComplete: async (physicalDice, snapshots = []) => {
               self.pendingPhysicalDice = [...physicalDice];
+              self._queueChatSnapshots(snapshots);
               try {
                 const res = await origEvaluate.apply(rollInstance, evalArgs);
                 resolve(res);
@@ -746,6 +794,7 @@ class DiceReconClient {
             },
             onSkip: async () => {
               self.pendingPhysicalDice = null;
+              self._pendingChatSnapshots = null;
               try {
                 const res = await origEvaluate.apply(rollInstance, evalArgs);
                 resolve(res);
@@ -883,6 +932,7 @@ class DiceReconClient {
 
     const neededSummary = this._getDiceSummary(needed);
     let collectedDice = [];
+    let collectedSnapshots = [];
     let isCleanedUp = false;
 
     const hud = document.createElement("div");
@@ -945,7 +995,7 @@ class DiceReconClient {
     padBtn?.addEventListener("click", (e) => {
       e.preventDefault();
       cleanup();
-      onComplete(collectedDice);
+      onComplete(collectedDice, collectedSnapshots);
     });
 
     hud.querySelector(".hud-btn-skip")?.addEventListener("click", (e) => {
@@ -995,17 +1045,24 @@ class DiceReconClient {
       onRollReceived: (rollData) => {
         const isSequential = game.settings.get("dice-recon", "defaultSequential") ?? true;
         const incoming = [...rollData.dice];
+        const throwSnap = rollData.snapshot
+          ? { img: rollData.snapshot, summary: rollData.summary || "" }
+          : null;
 
         if (!isSequential) {
           cleanup();
-          onComplete(incoming);
+          onComplete(incoming, throwSnap ? [throwSnap] : []);
           return;
         }
 
-        if (incoming.length >= needed.length) {
+        if (collectedDice.length === 0 && incoming.length >= needed.length) {
           cleanup();
-          onComplete(incoming);
+          onComplete(incoming, throwSnap ? [throwSnap] : []);
           return;
+        }
+
+        if (throwSnap && collectedSnapshots.length < MAX_SNAPSHOTS_PER_ROLL) {
+          collectedSnapshots.push(throwSnap);
         }
 
         let newDiceFromThrow = [...incoming];
@@ -1058,7 +1115,7 @@ class DiceReconClient {
 
         if (remainingNeeded.length === 0 || collectedDice.length >= needed.length) {
           cleanup();
-          onComplete(collectedDice);
+          onComplete(collectedDice, collectedSnapshots);
         } else {
           this.requestRollEvaluation(60);
           renderPromptContent();
@@ -1083,11 +1140,15 @@ class DiceReconClient {
       return;
     }
 
-    // 2. Pre-Roll Buffer: Store physical dice in buffer so next sheet click consumes them immediately
+    // 2. Pre-Roll Buffer: Store physical dice (and snapshot) so next sheet click consumes them immediately
     this.pendingPhysicalDice = [...data.dice];
+    this._bufferedPreRollSnapshots = data.snapshot
+      ? [{ img: data.snapshot, summary: data.summary || "" }]
+      : [];
     clearTimeout(this._pendingDiceTimer);
     this._pendingDiceTimer = setTimeout(() => {
       this.pendingPhysicalDice = null;
+      this._bufferedPreRollSnapshots = [];
       this._updateStatus(this.isConnected);
     }, 20000);
     this._updateStatus(this.isConnected);
@@ -1098,6 +1159,12 @@ class DiceReconClient {
       ui.notifications?.info(`Physical roll detected: ${data.summary} = ${data.total}`);
       return;
     }
+
+    const snapMode = game.settings.get("dice-recon", "rollSnapshotMode") || "thumbnail";
+    const standaloneSnapshots =
+      snapMode !== "off" && data.snapshot
+        ? [{ img: data.snapshot, summary: data.summary || "" }]
+        : [];
 
     const whisperGM = game.settings.get("dice-recon", "whisperGM");
     const whisper = whisperGM ? ChatMessage.getWhisperRecipients("GM") : [];
@@ -1147,6 +1214,7 @@ class DiceReconClient {
               timestamp: data.timestamp,
               dice: data.dice,
               total: data.total,
+              ...(standaloneSnapshots.length > 0 ? { snapshots: standaloneSnapshots } : {}),
             },
           },
         });
@@ -1198,6 +1266,7 @@ class DiceReconClient {
             timestamp: data.timestamp,
             dice: data.dice,
             total: data.total,
+            ...(standaloneSnapshots.length > 0 ? { snapshots: standaloneSnapshots } : {}),
           },
         },
       };
@@ -1213,6 +1282,259 @@ class DiceReconClient {
     } catch (createErr) {
       console.error("[DiceRecon] Critical: ChatMessage.create failed to post roll:", createErr);
     }
+  }
+
+  /**
+   * Queues sanitized WebP snapshots from an intercepted physical roll so the next
+   * roll ChatMessage created by this user receives them via preCreateChatMessage.
+   */
+  _queueChatSnapshots(rawSnapshots) {
+    const snapMode = game.settings.get("dice-recon", "rollSnapshotMode") || "thumbnail";
+    if (snapMode === "off") {
+      this._pendingChatSnapshots = null;
+      return;
+    }
+    const clean = sanitizeSnapshotList(rawSnapshots);
+    if (clean.length === 0) {
+      this._pendingChatSnapshots = null;
+      return;
+    }
+    this._pendingChatSnapshots = {
+      snapshots: clean,
+      expiresAt: Date.now() + 15000,
+    };
+  }
+
+  /**
+   * Hooks ChatMessage creation (for intercepted system rolls) and chat rendering
+   * (for all players & GM across Foundry v11-v14) to attach and display roll snapshots.
+   */
+  _hookChatSnapshots() {
+    if (DiceReconClient._chatHooksInstalled) return;
+    DiceReconClient._chatHooksInstalled = true;
+
+    Hooks.on("preCreateChatMessage", (message, data, options, userId) => {
+      try {
+        if (userId && game.user?.id && userId !== game.user.id) return;
+        const pending = this._pendingChatSnapshots;
+        if (!pending) return;
+        if (Date.now() > pending.expiresAt) {
+          this._pendingChatSnapshots = null;
+          return;
+        }
+
+        // Skip if standalone roll already attached snapshots
+        const existing = message?.flags?.["dice-recon"]?.snapshots ?? data?.flags?.["dice-recon"]?.snapshots;
+        if (Array.isArray(existing) && existing.length > 0) return;
+
+        // Only attach to messages that carry dice rolls (avoid attaching to unrelated chat text)
+        const hasRolls =
+          (Array.isArray(message?.rolls) && message.rolls.length > 0) ||
+          (Array.isArray(data?.rolls) && data.rolls.length > 0) ||
+          Boolean(message?.isRoll);
+        if (!hasRolls) return;
+
+        const snaps = pending.snapshots;
+        this._pendingChatSnapshots = null;
+
+        if (typeof message?.updateSource === "function") {
+          message.updateSource({
+            "flags.dice-recon.physical": true,
+            "flags.dice-recon.snapshots": snaps,
+          });
+        } else if (data) {
+          data.flags = data.flags || {};
+          data.flags["dice-recon"] = {
+            ...(data.flags["dice-recon"] || {}),
+            physical: true,
+            snapshots: snaps,
+          };
+        }
+      } catch (err) {
+        console.warn("[DiceRecon] Failed to attach roll snapshot in preCreateChatMessage:", err);
+      }
+    });
+
+    const onRender = (message, html) => {
+      try {
+        const rootEl = html instanceof HTMLElement ? html : html?.[0];
+        if (rootEl) {
+          this._renderMessageSnapshots(message, rootEl);
+        }
+      } catch (err) {
+        console.warn("[DiceRecon] Error rendering roll snapshot in chat card:", err);
+      }
+    };
+
+    // Compatible with Foundry v11/v12 (renderChatMessage) and v13/v14 (renderChatMessageHTML)
+    Hooks.on("renderChatMessageHTML", onRender);
+    Hooks.on("renderChatMessage", onRender);
+  }
+
+  /**
+   * Injects Dice Recon roll snapshot thumbnail(s) into a rendered ChatMessage element.
+   */
+  _renderMessageSnapshots(message, rootEl) {
+    const mode = game.settings.get("dice-recon", "rollSnapshotMode") || "thumbnail";
+    if (mode === "off") return;
+    if (rootEl.querySelector(".dice-recon-chat-snapshots")) return;
+
+    const rawSnaps = message?.flags?.["dice-recon"]?.snapshots;
+    const snapshots = sanitizeSnapshotList(rawSnaps);
+    if (snapshots.length === 0) return;
+
+    const targetContainer = rootEl.querySelector(".message-content") || rootEl;
+    const wrap = document.createElement("div");
+    wrap.className = `dice-recon-chat-snapshots mode-${mode} ${snapshots.length > 1 ? "multi-throw" : "single-throw"}`;
+
+    const header = document.createElement("div");
+    header.className = "dice-recon-snap-header";
+    header.textContent =
+      snapshots.length > 1
+        ? `📷 Physical Roll (${snapshots.length} throws)`
+        : "📷 Physical Roll";
+    wrap.appendChild(header);
+
+    const grid = document.createElement("div");
+    grid.className = "dice-recon-snap-grid";
+
+    snapshots.forEach((snap, idx) => {
+      const card = document.createElement("button");
+      card.type = "button";
+      card.className = "dice-recon-snap-card";
+      card.title = snap.summary
+        ? `Throw ${idx + 1}: ${snap.summary} — Click to enlarge`
+        : `Physical Roll${snapshots.length > 1 ? ` #${idx + 1}` : ""} — Click to enlarge`;
+
+      const img = document.createElement("img");
+      img.src = snap.img;
+      img.alt = snap.summary || `Dice Recon roll snapshot ${idx + 1}`;
+      img.loading = "lazy";
+      card.appendChild(img);
+
+      if (snapshots.length > 1) {
+        const badge = document.createElement("span");
+        badge.className = "dice-recon-snap-badge";
+        badge.textContent = `#${idx + 1}`;
+        card.appendChild(badge);
+      }
+
+      card.addEventListener("click", (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        this._openSnapshotLightbox(snapshots, idx);
+      });
+
+      grid.appendChild(card);
+    });
+
+    wrap.appendChild(grid);
+    targetContainer.appendChild(wrap);
+  }
+
+  /**
+   * Displays a clean full-size lightbox for one or more WebP roll snapshots (supports Prev/Next & Esc).
+   */
+  _openSnapshotLightbox(snapshots, startIdx = 0) {
+    document.getElementById("dice-recon-snapshot-lightbox")?.remove();
+    let curIdx = Math.max(0, Math.min(snapshots.length - 1, startIdx));
+
+    const overlay = document.createElement("div");
+    overlay.id = "dice-recon-snapshot-lightbox";
+    overlay.className = "dice-recon-lightbox";
+
+    const box = document.createElement("div");
+    box.className = "dice-recon-lightbox-box";
+
+    const imgEl = document.createElement("img");
+    imgEl.className = "dice-recon-lightbox-img";
+
+    const footer = document.createElement("div");
+    footer.className = "dice-recon-lightbox-footer";
+
+    const caption = document.createElement("span");
+    caption.className = "dice-recon-lightbox-caption";
+
+    const nav = document.createElement("div");
+    nav.className = "dice-recon-lightbox-nav";
+
+    const prevBtn = document.createElement("button");
+    prevBtn.type = "button";
+    prevBtn.className = "dice-recon-lb-btn";
+    prevBtn.textContent = "◀ Prev";
+
+    const nextBtn = document.createElement("button");
+    nextBtn.type = "button";
+    nextBtn.className = "dice-recon-lb-btn";
+    nextBtn.textContent = "Next ▶";
+
+    const closeBtn = document.createElement("button");
+    closeBtn.type = "button";
+    closeBtn.className = "dice-recon-lb-btn close";
+    closeBtn.textContent = "✕ Close";
+
+    const close = () => {
+      document.removeEventListener("keydown", onKey);
+      overlay.remove();
+    };
+
+    const render = () => {
+      const s = snapshots[curIdx];
+      imgEl.src = s.img;
+      const prefix = snapshots.length > 1 ? `Throw ${curIdx + 1}/${snapshots.length}` : "Physical Roll";
+      caption.textContent = s.summary ? `${prefix} — ${s.summary}` : prefix;
+      prevBtn.style.display = snapshots.length > 1 ? "inline-flex" : "none";
+      nextBtn.style.display = snapshots.length > 1 ? "inline-flex" : "none";
+      prevBtn.disabled = curIdx <= 0;
+      nextBtn.disabled = curIdx >= snapshots.length - 1;
+    };
+
+    const onKey = (e) => {
+      if (e.key === "Escape") {
+        e.preventDefault();
+        close();
+      } else if (e.key === "ArrowLeft" && curIdx > 0) {
+        curIdx--;
+        render();
+      } else if (e.key === "ArrowRight" && curIdx < snapshots.length - 1) {
+        curIdx++;
+        render();
+      }
+    };
+
+    prevBtn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      if (curIdx > 0) {
+        curIdx--;
+        render();
+      }
+    });
+    nextBtn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      if (curIdx < snapshots.length - 1) {
+        curIdx++;
+        render();
+      }
+    });
+    closeBtn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      close();
+    });
+    overlay.addEventListener("click", (e) => {
+      if (e.target === overlay) close();
+    });
+    document.addEventListener("keydown", onKey);
+
+    nav.appendChild(prevBtn);
+    nav.appendChild(nextBtn);
+    nav.appendChild(closeBtn);
+    footer.appendChild(caption);
+    footer.appendChild(nav);
+    box.appendChild(imgEl);
+    box.appendChild(footer);
+    overlay.appendChild(box);
+    document.body.appendChild(overlay);
+    render();
   }
 }
 
