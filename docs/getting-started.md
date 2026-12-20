@@ -1,0 +1,87 @@
+> [← Back to README](../README.md) · **Getting Started** · [Camera & Lighting](camera-and-lighting.md) · [Foundry VTT Module](foundry-module.md) · [Discord & Dashboard Tools](discord-and-tools.md) · [Troubleshooting](troubleshooting.md)
+
+# Getting Started
+
+Dice Recon has two parts that work together locally on your computer:
+
+1. **Dice Recon Desktop App** — runs the local camera vision pipeline and dashboard at `http://localhost:8765`.
+2. **Dice Recon Foundry VTT Module** — connects to the local app over WebSocket so physical rolls fulfill Foundry rolls and post to chat. *(Optional if you only use Discord webhooks.)*
+
+Everything runs **100% locally** on `127.0.0.1:8765` (loopback only) — your webcam stream never leaves your computer.
+
+---
+
+## 1. Install & Run the Desktop App
+
+Download the latest release for your platform from **[Releases](https://github.com/trout-k/dice-recon/releases/latest)**:
+
+| Platform | Archive | First-Launch Notes |
+| :--- | :--- | :--- |
+| **macOS (Apple Silicon)** | `DiceRecon-<version>-macOS-arm64.zip` | Unzip and move `DiceRecon.app` to Applications. On first launch, **right-click → Open** (or allow in *System Settings → Privacy & Security*) if Gatekeeper prompts, and grant Camera permission when asked. |
+| **Windows (x64)** | `DiceRecon-<version>-Windows-x64.zip` | Unzip to a folder and run `DiceRecon.exe`. If Windows SmartScreen appears, click **More info → Run anyway**. |
+| **Linux (x64)** | `DiceRecon-<version>-Linux-x64.tar.gz` | Extract with `tar -xzf DiceRecon-<version>-Linux-x64.tar.gz` and run `./DiceRecon/DiceRecon`. |
+
+When launched, your default browser opens the live dashboard at **http://localhost:8765**.
+
+### Where Your Settings Live
+Settings (camera choice, resolution, tray ROI, motion tuning, Discord webhooks, and your local Foundry pairing token) are stored outside the app bundle so they survive upgrades:
+- **macOS:** `~/Library/Application Support/YORO/service_config.json`
+- **Windows:** `%APPDATA%\YORO\service_config.json`
+- **Linux:** `~/.config/yoro/service_config.json`
+
+### Shutting Down Cleanly
+Click **⏻ Quit** in the top-right corner of the dashboard to stop the camera and shut down the background server completely.
+
+---
+
+## 2. Install the Foundry VTT Module
+
+Compatible with **Foundry VTT v11 – v14**.
+
+1. In Foundry VTT's setup screen, go to **Add-on Modules → Install Module**.
+2. Paste the manifest URL into **Manifest URL** and click **Install**:
+   ```text
+   https://raw.githubusercontent.com/trout-k/dice-recon/main/dice-recon/module.json
+   ```
+3. Launch your world, open **Game Settings → Manage Modules**, enable **Dice Recon (Physical Tray Scanner)**, and save.
+
+Future module updates appear automatically in Foundry's built-in **Check for Updates** dialog.
+
+---
+
+## 3. Pair Foundry VTT with Your Local App
+
+Each Dice Recon installation generates a random local authentication token so other sites or browser tabs cannot talk to your scanner without permission.
+
+1. In the Dice Recon dashboard (`http://localhost:8765`), find the **FOUNDRY VTT INTEGRATION** panel on the right and click **Copy** next to the **WebSocket Server** URL (`ws://localhost:8765/ws?token=...`).
+2. In **Foundry VTT → Configure Settings → Module Settings → Dice Recon**, paste the full URL (including `?token=...`) into **Dice Recon WebSocket URL** and save.
+3. If you are a **player** (not the GM), ask the GM to tick your name under **Configure Settings → Module Settings → Dice Recon → Configure Active Users → Select Users with Physical Tray**. *(By default, only the GM is active until configured.)*
+4. A green **`Dice Tray: Connected`** pill appears at the bottom of the Foundry chat sidebar, and the dashboard header updates to **`FOUNDRY VTT: 1 CONNECTED`**.
+
+---
+
+## 4. Try It Without a Camera (Optional)
+
+Want to verify Foundry VTT or Discord integration before mounting your webcam?
+
+1. In the Dice Recon dashboard, click **🧪 Test Rolls** in the camera toolbar (or start the app from a terminal with `--test-images`).
+2. Trigger a roll in Foundry (e.g., `/r 2d20` or `/r 4d6`) — or test standalone posting.
+3. Click **🎲 Roll 2d20**, **🎲 Roll 4d6**, or **🎲 Roll 1d100 + 1d10** in the Test Rolls bar to run real dice images through the full AI pipeline and broadcast the roll (including transparent stitched WebP snapshots) into Foundry and Discord.
+4. When finished, pick your physical webcam again from the camera dropdown — your saved physical tray ROI is restored automatically.
+
+---
+
+## Supported Dice Types
+
+| Die | Recognition Method | Notes |
+| :--- | :--- | :--- |
+| **`d4`** | Whole-die neural classifier | Supports both **apex-read** (number at top tip) and **base-read** (number along bottom edge) `d4`s. You can also enable **`d8 → d4`** mode to roll a `d8` as a `d4`. |
+| **`d6`** | Numeral + Pip recognition | Supports both numbered `d6`s and standard pip `d6`s (with automatic geometric pip fallback). |
+| **`d8`** | Top-face orientation + numeral reader | Numbers `1–8`. |
+| **`d10` & `d100`** | Top-face orientation + numeral reader | Automatically distinguishes ones (`0–9`, where `0` = `10` solo) and percentile tens (`00`, `10–90`, both horizontal and vertical layouts), and pairs `d100 + d10` rolled together into `1–100`. |
+| **`d12`** | Top-face orientation + numeral reader | Numbers `1–12`. |
+| **`d20`** | Top-face orientation + numeral reader | Numbers `1–20` (with Nat 20 / Nat 1 callouts in Discord). |
+
+---
+
+Next: [Camera & Lighting Setup →](camera-and-lighting.md)

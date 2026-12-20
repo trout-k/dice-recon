@@ -1,0 +1,69 @@
+> [← Back to README](../README.md) · [Getting Started](getting-started.md) · [Camera & Lighting](camera-and-lighting.md) · [Foundry VTT Module](foundry-module.md) · [Discord & Dashboard Tools](discord-and-tools.md) · **Troubleshooting**
+
+# Troubleshooting & FAQ
+
+---
+
+## Foundry VTT Connection Issues
+
+### The chat pill says `Dice Tray: Offline`
+1. Confirm the Dice Recon desktop app is running (`http://localhost:8765` loads in your browser).
+2. Re-copy the **WebSocket Server** URL from the dashboard (**Copy** button — make sure the `?token=...` query parameter is included) and paste it into **Module Settings → Dice Recon → Dice Recon WebSocket URL**.
+3. **Using Foundry over `https://`?** Some browsers block insecure `ws://localhost` connections from an `https://` page (most notably Safari; Chrome/Edge/Firefox allow `ws://localhost` as a secure loopback exception). If your browser blocks it, try Chrome, Edge, Firefox, or the Foundry Electron desktop client.
+
+### Dice Recon doesn't appear or prompt for a player
+- By default, only the **GM** is enabled until the GM selects active users.
+- Have the GM open **Configure Settings → Module Settings → Dice Recon → Configure Active Users** and check that player's name.
+- Also confirm the player has **Enable Dice Recon on this Device** checked in their own client settings, and that **Intercept Direct Sheet Rolls** is checked.
+
+### Chat snapshots aren't showing (or look small/clipped)
+1. Check **Module Settings → Dice Recon → Dice Roll Snapshot in Chat** is set to **Compact Thumbnail** or **Expanded Image in Chat** (not **Off**).
+2. After updating the Foundry module, do a hard browser refresh (`Ctrl+Shift+R` / `Cmd+Shift+R`) so Foundry reloads the updated `dice-recon.css`.
+3. Make sure your desktop app is **v1.2.0+** (older desktop builds do not send transparent stitched WebP snapshots).
+
+---
+
+## Camera & Detection Issues
+
+### No camera appears in the dropdown (or stream stays black)
+- **macOS:** Check *System Settings → Privacy & Security → Camera* and ensure **DiceRecon** (or your terminal if running from source) is allowed. Click **🔄** next to the camera dropdown to re-scan.
+- **Windows:** Check *Settings → Privacy & security → Camera* and ensure desktop apps are allowed to access the camera. Close Zoom/Discord/OBS if another app has exclusive lock on the webcam.
+- **Phone webcams:** Start the companion app (Phone Link / Iriun) first, then click **🔄** in Dice Recon to refresh the camera list.
+
+### Dice aren't being detected when rolled
+- Check the status badge in the top-left of the dashboard:
+  - **`STATUS: DORMANT`** means `Evaluation Mode` is `on_demand` and Foundry hasn't requested a roll yet. Either trigger a roll in Foundry, click **🎯 Test Detection (Arm)**, or switch to **Continuous** mode in **Settings (`⚙️`)**.
+- Confirm your **Box/Polygon ROI** actually covers where the dice landed (click **🔄 Reset ROI** and redraw if the camera moved).
+
+### Phantom rolls trigger when nothing is moving
+- **Monitor/desk shake:** Enable **Stabilize Camera** in the dashboard controls bar.
+- **Noisy low-light webcam or LED flicker:** Open **Settings (`⚙️`)** and slightly raise **Motion Threshold** (e.g., `25 → 35`) or **Min Motion Fraction** (`0.0020 → 0.0040`).
+
+---
+
+## Recognition Accuracy Tips
+
+### `d20` occasionally reads an adjacent side face
+- Check your camera mount angle — keep it within **`20°` of straight overhead**. At steeper angles (`30°+`), the side facet facing the camera looks nearly identical in size to the true top face.
+- Switch to **`1920 × 1080`** in **Settings (`⚙️`)** so 2-digit numbers (`12`–`20`) have crisp stroke separation.
+
+### Glossy `d10` / `d8` faces wash out or misread
+- Look at the live dashboard preview — if the top face is glowing solid white, an overhead lamp is reflecting straight into the camera lens. Move or angle the light source off to the side (`30°–45°`) to remove the specular reflection.
+
+### Pyramid `d4` is hard to read in dim light
+- Make sure the whole `d4` silhouette sits cleanly inside your ROI (don't clip corners).
+- Alternatively, toggle **`d8 → d4`** in the controls bar and roll any `d8` as a `d4` (`1–2 → 1`, `3–4 → 2`, `5–6 → 3`, `7–8 → 4`).
+
+### A specific die still misreads
+- Click **🐞 Report Misread** in the dashboard to preview the cropped cutout and send the correction — real-world edge cases directly improve future model releases.
+
+---
+
+## Resetting Configuration
+
+If you ever want a clean slate for the desktop app, quit Dice Recon (**⏻ Quit**) and delete `service_config.json`:
+- **macOS:** `~/Library/Application Support/YORO/service_config.json`
+- **Windows:** `%APPDATA%\YORO\service_config.json`
+- **Linux:** `~/.config/yoro/service_config.json`
+
+On the next launch, Dice Recon generates a fresh config and pairing token (remember to paste the new WebSocket URL into Foundry VTT).

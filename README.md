@@ -1,6 +1,16 @@
 # Dice Recon — Physical Dice Recognition for Foundry VTT & Discord
 
-Roll real physical polyhedral dice (`d4`, `d6`, `d8`, `d10`, `d12`, `d20`, `d100`) in front of your webcam or phone camera and automatically send settled results into **Foundry VTT** and **Discord** — running 100% locally on your computer.
+Roll real physical polyhedral dice (`d4`, `d6`, `d8`, `d10`, `d12`, `d20`, `d100`) in front of your webcam or phone camera and automatically send settled results — complete with **transparent stitched WebP roll snapshots** — into **Foundry VTT** and **Discord**, running 100% locally on your computer.
+
+## Documentation
+
+| Guide | What's Inside |
+| :--- | :--- |
+| **[Getting Started](docs/getting-started.md)** | Installing the desktop app & Foundry module (v11–v14), pairing tokens, camera-free test rolls, supported dice |
+| **[Camera & Lighting](docs/camera-and-lighting.md)** | `≤20°` overhead angle tip, avoiding specular glare, Box/Polygon ROI, motion tuning, phone webcams |
+| **[Foundry VTT Module](docs/foundry-module.md)** | Direct roll interception, sequential multi-throw rolls, pre-roll buffer, transparent chat snapshots, GM user config, full settings reference |
+| **[Discord & Dashboard Tools](docs/discord-and-tools.md)** | Multi-channel Discord webhooks, stitched WebP cutouts, `🧪 Test Rolls`, `🐞 Report Misread`, local snapshots |
+| **[Troubleshooting & FAQ](docs/troubleshooting.md)** | Offline pill fixes, player activation, camera permissions, glare/tilt tips, config reset |
 
 ---
 
@@ -22,8 +32,9 @@ Once running, the dashboard opens automatically at **http://localhost:8765**.
 
 1. Select your webcam or phone camera from the top dropdown (use **Settings `⚙️` → 1920 × 1080** for best `d20` 2-digit readability).
 2. **Keep camera tilt at 20° or less from straight overhead** for best accuracy (steep angles cause side faces on `d20` and `d10` dice to point more directly at the lens than the top face) and avoid direct overhead glare on glossy dice.
-3. Click **📐 Draw ROI** (box or polygon) around your dice tray.
+3. Click **📐 Box ROI** or **⬡ Polygon ROI** around your dice tray.
 4. If your webcam is mounted on a monitor and shakes slightly, enable **Stabilize Camera**.
+5. No camera handy yet? Click **🧪 Test Rolls** in the dashboard toolbar to test Foundry VTT and Discord with bundled real-dice images.
 
 ---
 
@@ -49,7 +60,7 @@ Once running, the dashboard opens automatically at **http://localhost:8765**.
 1. In Discord: **Channel Settings → Integrations → Webhooks → New Webhook → Copy Webhook URL**.
 2. In the Dice Recon dashboard, open **Settings (`⚙️`) → DISCORD WEBHOOKS**.
 3. Click **`+ Add Webhook`** to add one or more channels, click **🧪 Test**, enable posting, and click **Save & Apply**.
-   - Optional cutout photos are strictly clamped inside your tray ROI so nothing outside the tray is ever shared.
+   - Optional transparent stitched WebP cutout photos are strictly clamped inside your tray ROI so nothing outside the tray is ever shared.
 
 ---
 
