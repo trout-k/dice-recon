@@ -27,8 +27,10 @@ Prefer to roll your physical dice *first* and click the ability on your sheet *s
 - When **Evaluation Mode** is set to **Continuous** (or after clicking **⚡ Scan Now**), any physical roll detected outside an active prompt is buffered for **20 seconds**.
 - Clicking a sheet roll within that window immediately consumes the buffered physical dice with no waiting prompt.
 
-### Standalone Rolls
-When **Auto-Post Standalone Rolls to Chat** is enabled, rolling in your tray without an active Foundry prompt automatically posts a native Foundry roll card to chat (optionally whispered to the GM via **Whisper to GM**).
+### Standalone Rolls & Standby Hotkey (`R`)
+- **Standby Hotkey (Default: `R`, configurable):** When **Evaluation Mode** is set to **On-Demand** (Standby), press **`R`** at any time outside of a text input to arm your physical tray camera for 60 seconds and send whatever dice you roll straight into Foundry chat (even if **Auto-Post Standalone Rolls** is disabled). Press **`R`** again to cancel back to Standby.
+  - To rebind or clear this shortcut, open **Configure Settings → Configure Controls → Dice Recon → Arm Physical Dice Tray (Standby Roll)**.
+- **Passive Auto-Post:** When **Auto-Post Standalone Rolls to Chat** is enabled, rolling in your tray without an active Foundry prompt automatically posts a native Foundry roll card to chat (optionally whispered to the GM via **Whisper to GM**).
 
 ### Quick Toggle in the Chat Sidebar
 Click the **`Dice Tray: Connected`** status pill at the bottom of the chat sidebar at any time to toggle between **Physical Mode** and **Digital Mode** without opening settings.
@@ -77,6 +79,7 @@ Not everyone at your virtual table needs a physical dice tray. Dice Recon uses a
 | **Default Sequential Rolling** | Client | `true` | Accumulate dice across multiple throws until a multi-die formula is complete (unchecked pads missing dice digitally after one throw). |
 | **Intercept Direct Sheet Rolls** | Client | `true` | Pause sheet clicks, macros, and `/roll` commands to prompt for a physical roll. |
 | **Dice Roll Snapshot in Chat** | Client | `thumbnail` | Show transparent stitched WebP roll snapshots in chat (`thumbnail`, `expanded`, or `off`). |
+| **d2 (Coin Flip) Handling** | Client | `odd_even` | Roll any physical die for `d2`/`dc` rolls (`odd = 1`, `even = 2`), or switch to `digital` to auto-roll `d2` digitally without prompting. |
 
 ---
 

@@ -151,6 +151,8 @@ class DiceReconClient {
     this._pendingDiceTimer = null;
     this._bufferedPreRollSnapshots = [];
     this._pendingChatSnapshots = null;
+    this._standbyShortcutArmed = false;
+    this._standbyShortcutTimer = null;
   }
 
   init() {
@@ -285,6 +287,108 @@ class DiceReconClient {
       },
       default: "thumbnail",
     });
+
+    // 13. d2 (Coin Flip) Handling
+    game.settings.register("dice-recon", "d2Handling", {
+      name: "d2 (Coin Flip) Handling",
+      hint: "Choose how d2 rolls (and coin flips) are handled: roll any physical die in your tray (odd = 1, even = 2), or automatically roll d2 digitally without prompting.",
+      scope: "client",
+      config: true,
+      type: String,
+      choices: {
+        odd_even: "Physical Odd/Even (Roll any die: odd = 1, even = 2)",
+        digital: "Roll Digitally (Skip physical prompt for d2)",
+      },
+      default: "odd_even",
+    });
+  }
+
+  _isD2OddEvenEnabled() {
+    try {
+      return (game.settings.get("dice-recon", "d2Handling") ?? "odd_even") === "odd_even";
+    } catch (_) {
+      return true;
+    }
+  }
+
+  _resolvePhysicalDieFaces(d) {
+    if (!d) return 20;
+    const t = String(d.type || "").toLowerCase();
+    if (VALID_DIE_SIDES[t]) return VALID_DIE_SIDES[t];
+    return Number(d.faces) || 20;
+  }
+
+  _isSupportedPhysicalFaces(faces) {
+    const n = Number(faces);
+    if (n === 4 || n === 6 || n === 8 || n === 10 || n === 12 || n === 20 || n === 100) {
+      return true;
+    }
+    if (n === 2) {
+      return this._isD2OddEvenEnabled();
+    }
+    return false;
+  }
+
+  _mapPhysicalValueToD2(physical) {
+    const raw = typeof physical?.value === "number" ? physical.value : parseInt(physical?.val_str, 10);
+    let num = Number.isFinite(raw) ? Math.trunc(raw) : 1;
+    const isTensDie = String(physical?.type || "").toLowerCase() === "d100" || physical?.val_str === "00";
+    if (isTensDie && num % 10 === 0) {
+      // Tens percentile die (10..100): divide by 10 so 10/30/50/70/90 -> odd (1), 20/40/60/80/100 -> even (2)
+      num = Math.trunc(num / 10);
+    }
+    return Math.abs(num) % 2 === 1 ? 1 : 2;
+  }
+
+  /**
+   * Two-pass matcher: assigns exact physical die faces first (d4..d100) so d2 (odd/even)
+   * never steals a dedicated die from a mixed formula like "1d2 + 1d20", then assigns
+   * remaining physical dice to any d2 slots.
+   */
+  _assignPhysicalPairs(pairs, neededList) {
+    const remNeeded = [...neededList];
+    const unmatchedPairs = [];
+    const assigned = [];
+
+    // Pass 1: exact physical face matches (and d10 -> d100)
+    for (const pair of pairs) {
+      const incFaces = this._resolvePhysicalDieFaces(pair.die);
+      let idx = remNeeded.findIndex((r) => r.faces !== 2 && (r.faces === incFaces || r.type === pair.die.type));
+      if (idx === -1 && (pair.die.type === "d10" || pair.die.type === "d100")) {
+        idx = remNeeded.findIndex((r) => r.faces === 100);
+      }
+      if (idx !== -1) {
+        remNeeded.splice(idx, 1);
+        assigned.push({
+          die: { ...pair.die, faces: incFaces },
+          img: pair.img || null,
+        });
+      } else {
+        unmatchedPairs.push(pair);
+      }
+    }
+
+    // Pass 2: assign remaining physical dice to d2 (odd/even) slots if enabled
+    const leftovers = [];
+    for (const pair of unmatchedPairs) {
+      const incFaces = this._resolvePhysicalDieFaces(pair.die);
+      const d2Idx = this._isD2OddEvenEnabled() ? remNeeded.findIndex((r) => r.faces === 2) : -1;
+      if (d2Idx !== -1) {
+        remNeeded.splice(d2Idx, 1);
+        const d2Val = this._mapPhysicalValueToD2(pair.die);
+        assigned.push({
+          die: { ...pair.die, faces: incFaces, assignedFaces: 2, d2Value: d2Val },
+          img: pair.img || null,
+        });
+      } else {
+        leftovers.push({
+          die: { ...pair.die, faces: incFaces },
+          img: pair.img || null,
+        });
+      }
+    }
+
+    return { assigned, remainingNeeded: remNeeded, leftovers };
   }
 
   /**
@@ -331,7 +435,56 @@ class DiceReconClient {
         pill.remove();
       }
       this.pendingPhysicalDice = null;
+      this._clearStandbyShortcutState();
     }
+  }
+
+  _clearStandbyShortcutState() {
+    this._standbyShortcutArmed = false;
+    if (this._standbyShortcutTimer) {
+      clearTimeout(this._standbyShortcutTimer);
+      this._standbyShortcutTimer = null;
+    }
+  }
+
+  /**
+   * Keybinding handler (default: R, configurable in Foundry Configure Controls).
+   * When Dice Recon is in Standby (DORMANT) mode, arms the companion camera for 60s
+   * and posts whatever is rolled straight into Foundry chat. Pressing again while
+   * shortcut-armed cancels back to Standby.
+   */
+  triggerStandbyRollShortcut() {
+    if (!this.isModuleActiveForCurrentUser()) return false;
+    if (!this.physicalDiceMode) return false;
+    if (this.waitingPrompt) return false;
+
+    if (!this.ws || this.ws.readyState !== WebSocket.OPEN) {
+      ui.notifications?.warn("Dice Recon: Companion app is offline.");
+      return true;
+    }
+
+    // Toggle off if already armed via this standby shortcut
+    if (this._standbyShortcutArmed && this.detectorState !== "DORMANT") {
+      this._clearStandbyShortcutState();
+      this.cancelRollEvaluation();
+      ui.notifications?.info("Dice Recon: Standby roll capture cancelled.");
+      return true;
+    }
+
+    // Only trigger when in Standby (DORMANT) mode
+    if ((this.detectorState || "DORMANT") !== "DORMANT") {
+      return false;
+    }
+
+    this._clearStandbyShortcutState();
+    this._standbyShortcutArmed = true;
+    this._standbyShortcutTimer = setTimeout(() => {
+      this._clearStandbyShortcutState();
+    }, 65000);
+
+    this.requestRollEvaluation(60);
+    ui.notifications?.info("🎲 Dice Recon: Tray armed (60s) — roll your dice! Press shortcut again to cancel.");
+    return true;
   }
 
   _createStatusPill() {
@@ -576,12 +729,18 @@ class DiceReconClient {
           } else if (data.event === "state_change") {
             this.detectorState = data.state;
             this._updateStatus(true);
-            if (data.state === "DORMANT" && data.reason === "timeout") {
-              if (this.waitingPrompt) {
-                ui.notifications?.warn("Dice Recon: Tray roll timed out. Rolled digitally.");
-                const prompt = this.waitingPrompt;
-                prompt.cleanup();
-                prompt.resolve();
+            if (data.state === "DORMANT") {
+              const wasShortcutArmed = this._standbyShortcutArmed;
+              this._clearStandbyShortcutState();
+              if (data.reason === "timeout") {
+                if (this.waitingPrompt) {
+                  ui.notifications?.warn("Dice Recon: Tray roll timed out. Rolled digitally.");
+                  const prompt = this.waitingPrompt;
+                  prompt.cleanup();
+                  prompt.resolve();
+                } else if (wasShortcutArmed) {
+                  ui.notifications?.warn("Dice Recon: Standby roll capture timed out.");
+                }
               }
             }
           } else {
@@ -593,6 +752,7 @@ class DiceReconClient {
       };
 
       this.ws.onclose = () => {
+        this._clearStandbyShortcutState();
         this._updateStatus(false);
         if (this.isModuleActiveForCurrentUser()) {
           this.reconnectTimer = setTimeout(() => this.connect(), 4000);
@@ -633,20 +793,36 @@ class DiceReconClient {
   _consumePhysicalDie(faces) {
     if (!this.pendingPhysicalDice || this.pendingPhysicalDice.length === 0) return null;
 
-    let matchIdx = this.pendingPhysicalDice.findIndex((d) => {
-      let f = d.faces || 20;
-      if (d.type === "d4") f = 4;
-      else if (d.type === "d6") f = 6;
-      else if (d.type === "d8") f = 8;
-      else if (d.type === "d10") f = 10;
-      else if (d.type === "d100") f = 100;
-      else if (d.type === "d12") f = 12;
-      else if (d.type === "d20") f = 20;
-      return f === faces;
-    });
+    if (faces === 2) {
+      if (!this._isD2OddEvenEnabled()) return null;
+      let matchIdx = this.pendingPhysicalDice.findIndex((d) => d.assignedFaces === 2);
+      if (matchIdx === -1) {
+        matchIdx = this.pendingPhysicalDice.findIndex((d) =>
+          Boolean(VALID_DIE_SIDES[String(d.type || "").toLowerCase()])
+        );
+      }
+      if (matchIdx === -1) return null;
+
+      const physical = this.pendingPhysicalDice.splice(matchIdx, 1)[0];
+      if (this._bufferedPreRollSnapshots && this._bufferedPreRollSnapshots.length > 0) {
+        this._queueChatSnapshots(this._bufferedPreRollSnapshots);
+        this._bufferedPreRollSnapshots = [];
+      }
+      const d2Result = this._mapPhysicalValueToD2(physical);
+      console.log(
+        `[DiceRecon] d2 odd/even mapping: physical ${physical.type}=${physical.value ?? physical.val_str} -> ${d2Result} (${d2Result === 1 ? "odd" : "even"})`
+      );
+      return d2Result;
+    }
+
+    let matchIdx = this.pendingPhysicalDice.findIndex(
+      (d) => d.assignedFaces !== 2 && this._resolvePhysicalDieFaces(d) === faces
+    );
 
     if (matchIdx === -1 && faces === 100) {
-      matchIdx = this.pendingPhysicalDice.findIndex((d) => d.type === "d10" || d.type === "d100");
+      matchIdx = this.pendingPhysicalDice.findIndex(
+        (d) => d.assignedFaces !== 2 && (d.type === "d10" || d.type === "d100")
+      );
     }
 
     if (matchIdx === -1) {
@@ -757,6 +933,14 @@ class DiceReconClient {
 
         // 4. Are there already pending physical dice? (From pre-roll buffer)
         if (self.pendingPhysicalDice && self.pendingPhysicalDice.length > 0) {
+          const bufNeeded = self._extractDiceFromRoll(this);
+          if (bufNeeded.some((r) => r.faces === 2)) {
+            const { assigned, leftovers } = self._assignPhysicalPairs(
+              self.pendingPhysicalDice.map((die) => ({ die, img: null })),
+              bufNeeded
+            );
+            self.pendingPhysicalDice = [...assigned.map((p) => p.die), ...leftovers.map((p) => p.die)];
+          }
           return origEvaluate.apply(this, arguments);
         }
 
@@ -794,7 +978,11 @@ class DiceReconClient {
               const snapMode = game.settings.get("dice-recon", "rollSnapshotMode") || "thumbnail";
               if (snapMode !== "off" && Array.isArray(dieSnaps) && dieSnaps.some(Boolean)) {
                 const summary = physicalDice
-                  .map((d) => `${d.type}=${d.value ?? d.val_str ?? "?"}`)
+                  .map((d) =>
+                    d.assignedFaces === 2
+                      ? `${d.type}=${d.value ?? d.val_str ?? "?"}→d2=${d.d2Value ?? self._mapPhysicalValueToD2(d)}`
+                      : `${d.type}=${d.value ?? d.val_str ?? "?"}`
+                  )
                   .join(" + ");
                 const stitched = await self._stitchDieSnapshots(dieSnaps, summary);
                 if (stitched) {
@@ -883,30 +1071,39 @@ class DiceReconClient {
       while ((match = diceRegex.exec(roll.formula)) !== null) {
         const count = parseInt(match[1], 10) || 1;
         const faceStr = match[2];
-        const faces = parseInt(faceStr, 10);
-        let denomination = faces ? `d${faces}` : faceStr;
-        let type = faces ? `d${faces}` : `d6`;
+        const lowerFace = String(faceStr || "").toLowerCase();
+        const faces = lowerFace === "c" ? 2 : parseInt(faceStr, 10);
+        const resolvedFaces = Number.isFinite(faces) && faces > 0 ? faces : 6;
+        if (!this._isSupportedPhysicalFaces(resolvedFaces)) continue;
+
+        let denomination = Number.isFinite(faces) && faces > 0 ? `d${faces}` : faceStr;
+        let type = `d${resolvedFaces}`;
         let label = type;
-        if (denomination === "b") label = "Base (d6)";
+        if (resolvedFaces === 2) label = "d2 (odd/even)";
+        else if (denomination === "b") label = "Base (d6)";
         else if (denomination === "s") label = "Stress (d6)";
 
         for (let i = 0; i < count; i++) {
-          needed.push({ type, faces: faces || 6, denomination, label });
+          needed.push({ type, faces: resolvedFaces, denomination, label });
         }
       }
       return needed;
     }
 
-    // 4. Convert gathered terms into individual needed dice
+    // 4. Convert gathered terms into individual needed dice (skip unsupported digital-only faces like d3/d5, or d2 when set to digital)
     for (const term of terms) {
       const count = Number(term.number) || (term.results ? term.results.length : 1);
       const faces = Number(term.faces) || 6;
+      if (!this._isSupportedPhysicalFaces(faces)) continue;
+
       const denomination =
         term.constructor?.DENOMINATION || term.denomination || (faces ? `d${faces}` : "d6");
 
       let type = `d${faces}`;
       let label = type;
-      if (denomination === "b") {
+      if (faces === 2) {
+        label = "d2 (odd/even)";
+      } else if (denomination === "b") {
         label = "Base (d6)";
       } else if (denomination === "s") {
         label = "Stress (d6)";
@@ -953,6 +1150,11 @@ class DiceReconClient {
     let collectedDieSnaps = [];
     let isCleanedUp = false;
 
+    const hasD2Needed = needed.some((r) => r.faces === 2);
+    const defaultPromptMsg = hasD2Needed
+      ? "Roll your dice in the physical tray! (Any die works for d2: odd = 1, even = 2)"
+      : "Roll your dice in the physical tray!";
+
     const hud = document.createElement("div");
     hud.id = "dice-recon-intercept-hud";
     hud.className = "dice-recon-intercept-hud";
@@ -962,8 +1164,8 @@ class DiceReconClient {
         <span class="hud-timer">⏳ 60s</span>
       </div>
       <div class="hud-body">
-        <div class="hud-formula">${neededSummary}</div>
-        <div class="hud-prompt">Roll your dice in the physical tray!</div>
+        <div class="hud-formula">${escapeHtml(neededSummary)}</div>
+        <div class="hud-prompt">${escapeHtml(defaultPromptMsg)}</div>
         <div class="dice-recon-collected-pills" id="dice-recon-intercept-pills"></div>
       </div>
       <div class="hud-actions">
@@ -1033,7 +1235,7 @@ class DiceReconClient {
             (d) => `
             <span class="dice-recon-die-badge">
               <span class="badge-type">${escapeHtml(String(d.type || "").toUpperCase())}</span>
-              <span class="badge-val">${escapeHtml(d.value)}</span>
+              <span class="badge-val">${escapeHtml(d.assignedFaces === 2 ? `${d.value}→d2:${d.d2Value ?? this._mapPhysicalValueToD2(d)}` : d.value)}</span>
             </span>
           `
           )
@@ -1041,7 +1243,15 @@ class DiceReconClient {
 
         const remainingNeeded = [...needed];
         for (const c of collectedDice) {
-          const idx = remainingNeeded.findIndex((r) => r.faces === c.faces || r.type === c.type);
+          let idx = -1;
+          if (c.assignedFaces === 2) {
+            idx = remainingNeeded.findIndex((r) => r.faces === 2);
+          } else {
+            idx = remainingNeeded.findIndex((r) => r.faces !== 2 && (r.faces === c.faces || r.type === c.type));
+            if (idx === -1 && (c.type === "d10" || c.type === "d100")) {
+              idx = remainingNeeded.findIndex((r) => r.faces === 100);
+            }
+          }
           if (idx !== -1) remainingNeeded.splice(idx, 1);
         }
         const remSummary = this._getDiceSummary(remainingNeeded);
@@ -1050,7 +1260,7 @@ class DiceReconClient {
         if (padBtn) padBtn.style.display = "inline-block";
       } else {
         pillsContainer.innerHTML = "";
-        promptText.textContent = "Roll your dice in the physical tray!";
+        promptText.textContent = defaultPromptMsg;
         if (padBtn) padBtn.style.display = "none";
       }
     };
@@ -1072,35 +1282,27 @@ class DiceReconClient {
           ? { img: rollData.snapshot, summary: rollData.summary || "" }
           : null;
 
-        const pickMatchedSnaps = (pairs, reqList) => {
-          const pool = [...pairs];
-          const picked = [];
-          for (const r of reqList) {
-            let idx = pool.findIndex((p) => p.die.faces === r.faces || p.die.type === r.type);
-            if (idx === -1 && r.faces === 100) {
-              idx = pool.findIndex((p) => p.die.type === "d10" || p.die.type === "d100");
-            }
-            if (idx !== -1) {
-              const [chosen] = pool.splice(idx, 1);
-              if (chosen.img) picked.push(chosen.img);
-            }
-          }
-          return picked;
+        const buildSingleThrowResult = (pairs, reqList) => {
+          const { assigned, leftovers } = this._assignPhysicalPairs(pairs, reqList);
+          const orderedDice = [...assigned.map((p) => p.die), ...leftovers.map((p) => p.die)];
+          const shouldFilterSnaps = pairs.length > reqList.length || reqList.some((r) => r.faces === 2);
+          const matchedSnaps = shouldFilterSnaps
+            ? assigned.map((p) => p.img).filter(Boolean)
+            : [];
+          return { orderedDice, matchedSnaps };
         };
 
         if (!isSequential) {
           cleanup();
-          const matchedSnaps =
-            incoming.length > needed.length ? pickMatchedSnaps(incomingPairs, needed) : [];
-          onComplete(incoming, throwSnap ? [throwSnap] : [], matchedSnaps);
+          const { orderedDice, matchedSnaps } = buildSingleThrowResult(incomingPairs, needed);
+          onComplete(orderedDice, throwSnap ? [throwSnap] : [], matchedSnaps);
           return;
         }
 
         if (collectedDice.length === 0 && incoming.length >= needed.length) {
           cleanup();
-          const matchedSnaps =
-            incoming.length > needed.length ? pickMatchedSnaps(incomingPairs, needed) : [];
-          onComplete(incoming, throwSnap ? [throwSnap] : [], matchedSnaps);
+          const { orderedDice, matchedSnaps } = buildSingleThrowResult(incomingPairs, needed);
+          onComplete(orderedDice, throwSnap ? [throwSnap] : [], matchedSnaps);
           return;
         }
 
@@ -1129,38 +1331,37 @@ class DiceReconClient {
 
         const remainingNeeded = [...needed];
         for (const c of collectedDice) {
-          const idx = remainingNeeded.findIndex((r) => r.faces === c.faces || r.type === c.type);
+          let idx = -1;
+          if (c.assignedFaces === 2) {
+            idx = remainingNeeded.findIndex((r) => r.faces === 2);
+          } else {
+            idx = remainingNeeded.findIndex((r) => r.faces !== 2 && (r.faces === c.faces || r.type === c.type));
+            if (idx === -1 && (c.type === "d10" || c.type === "d100")) {
+              idx = remainingNeeded.findIndex((r) => r.faces === 100);
+            }
+          }
           if (idx !== -1) remainingNeeded.splice(idx, 1);
         }
 
-        for (const { die: inc, img: incImg } of newPairsFromThrow) {
-          let incFaces = 20;
-          if (inc.type === "d4") incFaces = 4;
-          else if (inc.type === "d6") incFaces = 6;
-          else if (inc.type === "d8") incFaces = 8;
-          else if (inc.type === "d10") incFaces = 10;
-          else if (inc.type === "d100") incFaces = 100;
-          else if (inc.type === "d12") incFaces = 12;
-          else if (inc.type === "d20") incFaces = 20;
-
-          const val = typeof inc.value === "number" ? inc.value : parseInt(inc.val_str, 10) || 1;
-          const dieObj = { type: inc.type, faces: incFaces, value: val, val_str: String(val) };
-
-          const matchIdx = remainingNeeded.findIndex((r) => r.faces === incFaces || r.type === inc.type);
-          if (matchIdx !== -1) {
-            remainingNeeded.splice(matchIdx, 1);
-            collectedDice.push(dieObj);
-            if (incImg) collectedDieSnaps.push(incImg);
-          } else if (remainingNeeded.length > 0) {
-            remainingNeeded.splice(0, 1);
-            collectedDice.push(dieObj);
-            if (incImg) collectedDieSnaps.push(incImg);
+        const { assigned, remainingNeeded: afterRem, leftovers } = this._assignPhysicalPairs(
+          newPairsFromThrow,
+          remainingNeeded
+        );
+        for (const item of assigned) {
+          collectedDice.push(item.die);
+          if (item.img) collectedDieSnaps.push(item.img);
+        }
+        for (const item of leftovers) {
+          if (afterRem.length > 0) {
+            afterRem.splice(0, 1);
+            collectedDice.push(item.die);
+            if (item.img) collectedDieSnaps.push(item.img);
           } else {
-            collectedDice.push(dieObj);
+            collectedDice.push(item.die);
           }
         }
 
-        if (remainingNeeded.length === 0 || collectedDice.length >= needed.length) {
+        if (afterRem.length === 0 || collectedDice.length >= needed.length) {
           cleanup();
           onComplete(collectedDice, collectedSnapshots, collectedDieSnaps);
         } else {
@@ -1200,9 +1401,11 @@ class DiceReconClient {
     }, 20000);
     this._updateStatus(this.isConnected);
 
-    // 4. Standalone Roll: Post to chat if autoPost is enabled
+    // 4. Standalone Roll: Post to chat if autoPost is enabled OR user explicitly armed via standby shortcut
+    const wasShortcutArmed = this._standbyShortcutArmed;
+    this._clearStandbyShortcutState();
     const autoPost = game.settings.get("dice-recon", "autoPost");
-    if (!autoPost) {
+    if (!autoPost && !wasShortcutArmed) {
       ui.notifications?.info(`Physical roll detected: ${data.summary} = ${data.total}`);
       return;
     }
@@ -1674,6 +1877,22 @@ class DiceReconClient {
     render();
   }
 }
+
+// Foundry VTT Init Hook — register configurable keybindings (must run in init, before ready)
+Hooks.once("init", () => {
+  if (!game?.keybindings?.register) return;
+  game.keybindings.register("dice-recon", "armTrayRoll", {
+    name: "Arm Physical Dice Tray (Standby Roll)",
+    hint: "When Dice Recon is in Standby mode, press this key to arm the camera for 60s and send whatever is rolled to Foundry chat. Press again to cancel.",
+    editable: [{ key: "KeyR" }],
+    onDown: () => {
+      if (!window.diceRecon) return false;
+      return window.diceRecon.triggerStandbyRollShortcut();
+    },
+    restricted: false,
+    precedence: CONST?.KEYBINDING_PRECEDENCE?.NORMAL ?? 0,
+  });
+});
 
 // Foundry VTT Ready Hook
 Hooks.once("ready", () => {
