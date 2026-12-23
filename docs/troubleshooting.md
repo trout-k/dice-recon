@@ -5,8 +5,8 @@
 ---
 
 ## App won't start
-In Mac computers, the first time you launch`dice-recon`, you will see a dialog that says "Apple could not verify DiceRecon is free of malware that may harm your Mac or compromise your privacy." In order to be able to run the app, you need to launch System Settings, go to Privacy & Security and scroll down until you see an entry that reads "DiceRecon was blocked to protect your Mac". Click on the Open Anyway button.
-### 
+On Mac computers, the first time you launch `dice-recon`, you will see a dialog that says "Apple could not verify DiceRecon is free of malware that may harm your Mac or compromise your privacy." In order to be able to run the app, you need to launch **System Settings**, go to **Privacy & Security**, and scroll down until you see an entry that reads `"DiceRecon" was blocked to protect your Mac`. Click the **Open Anyway** button.
+
 ---
 
 ## Foundry VTT Connection Issues

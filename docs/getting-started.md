@@ -73,11 +73,11 @@ Want to verify Foundry VTT or Discord integration before mounting your webcam?
 
 ## Supported Dice Types
 
-At the moment, only numeral dice are supported. Propietary dice like those used in many Fantasy Flight games or in the Fate system won't be recognised by `dice-recon`. You can still play these games on Foundry, but will have to roll regular dice, and Foundy internally maps these to the adequate formatting internally.
+At the moment, only numeral dice are supported. Proprietary dice like those used in many Fantasy Flight games or in the Fate system won't be recognised by `dice-recon`. You can still play these games on Foundry, but will have to roll regular dice, and Foundry maps these to the adequate formatting internally.
 
-Dice with special symbols in the 1/20 face, for example, won't work too (I'm looking at you, Pirate Borg box dice). The only exception to this rule are pip-face d6s, that are compatible with the `dice-recon` dice reader.
+Dice with special symbols in the 1/20 face, for example, won't work either (I'm looking at you, Pirate Borg box dice). The only exception to this rule are pip-face d6s, which are compatible with the `dice-recon` dice reader.
 
-Currently, only pyramidal d4s are supported, as these are the most common. If there is enough demand for these, bullet and teardrop style d4s can be added to the engine.
+Currently, only pyramidal d4s are supported, as these are the most common. If there is enough demand for them, bullet and teardrop style d4s can be added to the engine.
 
 
 ---
