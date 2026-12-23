@@ -33,6 +33,9 @@ When **Auto-Post Standalone Rolls to Chat** is enabled, rolling in your tray wit
 ### Quick Toggle in the Chat Sidebar
 Click the **`Dice Tray: Connected`** status pill at the bottom of the chat sidebar at any time to toggle between **Physical Mode** and **Digital Mode** without opening settings.
 
+### Press R to roll
+If you press your r key, you can trigger the roll capture mechanism too, and the results will be posted to the chat bar.
+
 ---
 
 ## 2. Transparent Stitched Roll Snapshots in Chat

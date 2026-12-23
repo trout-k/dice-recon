@@ -2,47 +2,48 @@
 
 # Camera, Lighting & Tray Setup
 
-Most misreads come from camera angle or overhead glare rather than the recognition models. Spending two minutes dialing in your camera mount and tray ROI makes a huge difference.
+Misreads come sometimes from camera angle or light glare. Spending two minutes setting up your camera and tray can make a huge difference.
 
 ---
 
 ## 1. Camera Angle: Stay Within 20° of Overhead
 
 - **Keep the camera within `0°–20°` of straight down over your tray.**
-- Why it matters: adjacent triangular facets on a `d20` are only `41.8°` apart. Once the camera tilts beyond ~25°, the front-sloping side face starts looking as large and camera-facing as the true top face — especially on dark or low-contrast `d20`s.
-- A cheap flexible desk arm, overhead phone clamp, or angled monitor mount positioned close to the tray gives the cleanest results.
+- Why it matters: adjacent triangular facets on a `d20` are only `41.8°` apart. Once the camera tilts beyond ~25°, it becomes hard for `dice-recon` to tell wich face is "up".
+- Try to aim for your camera to be as zenital as possible: this is,  in the vertical of the tray, pointing straight  down. 
+- If your camera sits in the same surface as you play, typing or nudging the table during game can potentially shift or tilt the field-of-view of the camera. In this case, you can activate the "Stabilize camera" option. `dice-recon`will compare frames and make sure that your tray stays in the same position within the field-of-view.
 
 ---
 
 ## 2. Resolution & Framing
 
 - Open **Settings (`⚙️`)** in the dashboard and select **`1920 × 1080`** if your camera supports it (default is `1280 × 720`).
-- Frame the tray so individual `d20` dice are at least **~60–100 px wide** on screen. If the camera is very far away and dice are tiny (`<40 px`), two-digit numbers (`13`, `16`, `18`, `19`) lose stroke detail.
-- Use a **solid, non-busy matte tray surface** (felt, neoprene, wood, or plain dark/neutral mat). Avoid loud checkered or patterned cloths right next to the dice.
+- Frame the tray so individual `d20` dice are at least **~60–100 px wide** on screen. If the camera is very far away and dice are tiny (`<40 px`), two-digit numbers (`13`, `16`, `18`, `19`) become much more difficult to distinguish.
+- Use a **solid, plain, matte tray surface** . Reflective surfaces can trick `dice-recon`as they make the edges of the diw towards its own reflection really hard to define.
+- For the same reason, try to avoid using dice that are the same colour as the surface of your tray.
 
 ---
 
 ## 3. Lighting & Specular Glare
 
-- **Diffused / side-angled light beats a bare overhead bulb.**
-- Glossy resin and acrylic `d10`, `d8`, and `d20` faces act like tiny mirrors under a direct overhead lamp — turning the whole top facet solid white (`255`) and physically clipping the numeral out of the camera sensor.
-- Quick fixes if you see white blown-out reflections in the dashboard preview:
-  - Angle your desk lamp `30°–45°` to the side instead of straight above the tray, or bounce it off a wall.
+- **A diffuse light source at a sligh angle is the best.** But don't fret too much, most lightning is OK.
+- Glossy resin dice or those made of very reflective materials (onyx dice I'm looking at you) can act like tiny mirrors under a direct overhead lamp, resulting into over-exposed faces with no detail. Tilting the light so that the reflection does enter your camera avoids this, or covering the light with a semi-transparent material (a good ol' sheet of paper does the trick).
+- If there are still problems with glare, you can try to:
+  - Angle your desk lamp `30°–45°` or bounce the ligh off a wall.
   - Lower your webcam's auto-exposure slightly if your OS/camera app allows it.
-  - High-contrast ink (light ink on dark dice, or dark ink on light dice) always reads more reliably than translucent/glitter or low-contrast metallic finishes.
 
 ---
 
 ## 4. Drawing Your Tray ROI (Box or Polygon)
 
-Always set an ROI around the rolling surface of your tray:
+By default, `dice-recon` scans the whole field-of-view of the camera for dice. It is good to restrict this to only the surface where you roll dice, as it will make `dice-recon` faster while also keeping the rest of your desk private. Some phone cameras have quite wide angles! By default, only the dice themselves, and a small area of a few pixels around them are sent to Discord or your VTT of choice, but it is better if you keep any sensitive material out of the field-of-view of the camera. Don't roll your dice over your credit card, or your government ID.
+
+In order to select the region-of-interest (ROI) that `dice-recon' is going to patrol, you:
 
 1. Click **📐 Box ROI** to click-and-drag a rectangle, **or** **⬡ Polygon ROI** to click around the exact corners of hexagonal, octagonal, or perspective-angled trays (click near the first point or press `Enter` to close; `Esc` to cancel).
 2. Click **🔄 Reset ROI** if you want to clear it and redraw.
 
-**Why setting an ROI helps:**
-- **Faster & cleaner motion detection**: Hands, coffee mugs, keyboards, or pets outside the tray won't trigger false roll scans.
-- **Strict privacy clamping**: Both Foundry chat snapshots and Discord cutouts are hard-clamped inside your active ROI (and masked outside your polygon ROI) so nothing on your desk outside the tray is ever captured.
+If you want to report a misread (it always helps us get better models), `dice-recon` will show you the image that will be sent to our server. No personal information, beyond whether you use the mac/windows/linux app will be stored (not even your IP).
 
 ---
 
