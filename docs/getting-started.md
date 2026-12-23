@@ -7,7 +7,7 @@ Dice Recon has two parts that work together locally on your computer:
 1. **Dice Recon Desktop App** — runs the local camera vision pipeline and dashboard at `http://localhost:8765`.
 2. **Dice Recon Foundry VTT Module** — connects to the local app over WebSocket so physical rolls fulfill Foundry rolls and post to chat. *(Optional if you only use Discord webhooks.)*
 
-Everything runs **100% locally** on `127.0.0.1:8765` (loopback only) — your webcam stream never leaves your computer.
+Everything runs **100% locally** on `127.0.0.1:8765` (loopback only) — your webcam stream never leaves your computer, and only dice cutouts are ever posted anywhere.
 
 ---
 
@@ -73,14 +73,12 @@ Want to verify Foundry VTT or Discord integration before mounting your webcam?
 
 ## Supported Dice Types
 
-| Die | Recognition Method | Notes |
-| :--- | :--- | :--- |
-| **`d4`** | Whole-die neural classifier | Supports both **apex-read** (number at top tip) and **base-read** (number along bottom edge) `d4`s. You can also enable **`d8 → d4`** mode to roll a `d8` as a `d4`. |
-| **`d6`** | Numeral + Pip recognition | Supports both numbered `d6`s and standard pip `d6`s (with automatic geometric pip fallback). |
-| **`d8`** | Top-face orientation + numeral reader | Numbers `1–8`. |
-| **`d10` & `d100`** | Top-face orientation + numeral reader | Automatically distinguishes ones (`0–9`, where `0` = `10` solo) and percentile tens (`00`, `10–90`, both horizontal and vertical layouts), and pairs `d100 + d10` rolled together into `1–100`. |
-| **`d12`** | Top-face orientation + numeral reader | Numbers `1–12`. |
-| **`d20`** | Top-face orientation + numeral reader | Numbers `1–20` (with Nat 20 / Nat 1 callouts in Discord). |
+At the moment, only numeral dice are supported. Propietary dice like those used in many Fantasy Flight games or in the Fate system won't be recognised by `dice-recon`. You can still play these games on Foundry, but will have to roll regular dice, and Foundy internally maps these to the adequate formatting internally.
+
+Dice with special symbols in the 1/20 face, for example, won't work too (I'm looking at you, Pirate Borg box dice). The only exception to this rule are pip-face d6s, that are compatible with the `dice-recon` dice reader.
+
+Currently, only pyramidal d4s are supported, as these are the most common. If there is enough demand for these, bullet and teardrop style d4s can be added to the engine.
+
 
 ---
 

@@ -43,7 +43,7 @@ Bundled inside the app are three real-dice test images (`2d20`, `4d6`, and `1d10
 
 If Dice Recon misreads an unusual die (metallic, translucent, glitter, custom font, or tricky lighting), you can help improve future model releases:
 
-1. Click **🐞 Report Misread** in the **LATEST TRAY ROLL** panel.
+1. Click **🐞 Report Misread** in the **Roll History** panel.
 2. A preview modal shows the **exact ROI-clamped cutout** that would be shared — verify nothing outside your dice tray is visible before submitting.
 3. Type the actual rolled values (e.g., `d20=16, d8=7`) and an optional short note, then click **Submit Report**.
 
