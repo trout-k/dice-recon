@@ -151,6 +151,8 @@ class DiceReconClient {
     this._pendingDiceTimer = null;
     this._bufferedPreRollSnapshots = [];
     this._pendingChatSnapshots = null;
+    this._pendingRollMeta = null;
+    this._evalStatsStack = [];
     this._standbyShortcutArmed = false;
     this._standbyShortcutTimer = null;
   }
@@ -160,6 +162,7 @@ class DiceReconClient {
     this._hookDiceTerm();
     this._hookRollEvaluate();
     this._hookChatSnapshots();
+    this._hookDiceSoNice();
     this.checkActivation();
   }
 
@@ -300,6 +303,16 @@ class DiceReconClient {
         digital: "Roll Digitally (Skip physical prompt for d2)",
       },
       default: "odd_even",
+    });
+
+    // 14. Bypass Dice So Nice for Physical Rolls
+    game.settings.register("dice-recon", "bypassDiceSoNice", {
+      name: "Bypass Dice So Nice for Physical Rolls",
+      hint: "Skip Dice So Nice 3D dice animations when every die in a roll was physically rolled via Dice Recon. Digital, skipped, or partially digitally padded rolls still animate normally.",
+      scope: "client",
+      config: true,
+      type: Boolean,
+      default: true,
     });
   }
 
@@ -847,6 +860,49 @@ class DiceReconClient {
     return Math.min(maxVal, Math.max(1, num));
   }
 
+  _recordEvaluatedDie(isPhysical) {
+    const top = this._evalStatsStack[this._evalStatsStack.length - 1];
+    if (!top) return;
+    if (isPhysical) top.physical += 1;
+    else top.digital += 1;
+  }
+
+  async _evaluateWithTracking(rollInstance, origEvaluate, evalArgs) {
+    const stats = { physical: 0, digital: 0 };
+    this._evalStatsStack.push(stats);
+    try {
+      const res = await origEvaluate.apply(rollInstance, evalArgs);
+      const hasPhysical = stats.physical > 0;
+      const fullyPhysical = hasPhysical && stats.digital === 0;
+      if (rollInstance && typeof rollInstance === "object") {
+        rollInstance._diceReconHasPhysical = hasPhysical;
+        rollInstance._diceReconFullyPhysical = fullyPhysical;
+        if (!rollInstance.options || typeof rollInstance.options !== "object") {
+          rollInstance.options = {};
+        }
+        rollInstance.options._diceReconHasPhysical = hasPhysical;
+        rollInstance.options._diceReconFullyPhysical = fullyPhysical;
+      }
+      if (hasPhysical) {
+        this._pendingRollMeta = {
+          physical: true,
+          fullyPhysical,
+          expiresAt: Date.now() + 15000,
+        };
+      } else {
+        this._pendingRollMeta = null;
+      }
+      return res;
+    } finally {
+      this._evalStatsStack.pop();
+      const parent = this._evalStatsStack[this._evalStatsStack.length - 1];
+      if (parent) {
+        parent.physical += stats.physical;
+        parent.digital += stats.digital;
+      }
+    }
+  }
+
   /**
    * Intercepts Foundry's DiceTerm fulfillment so that pending physical dice results
    * from the tray fulfill the rolled terms during native roll evaluation.
@@ -865,25 +921,31 @@ class DiceReconClient {
         if (self.pendingPhysicalDice && self.pendingPhysicalDice.length > 0) {
           const val = self._consumePhysicalDie(this.faces);
           if (val !== null) {
+            self._recordEvaluatedDie(true);
             console.log(`[DiceRecon] _roll() intercepted -> physical d${this.faces} result: ${val}`);
             return val;
           }
         }
+        self._recordEvaluatedDie(false);
         return orig_roll.apply(this, arguments);
       };
     }
 
     // 2. Also hook roll() to guarantee results.push() across all Foundry versions
     DiceTermClass.prototype.roll = async function (options = {}) {
-      if (self.pendingPhysicalDice && self.pendingPhysicalDice.length > 0) {
-        if (typeof orig_roll === "function") {
+      if (typeof orig_roll === "function") {
+        if (self.pendingPhysicalDice && self.pendingPhysicalDice.length > 0) {
           const res = await origRoll.apply(this, arguments);
           console.log(`[DiceRecon] Native roll() evaluated d${this.faces} = ${this.total} (results:`, this.results, ")");
           return res;
         }
+        return origRoll.apply(this, arguments);
+      }
 
+      if (self.pendingPhysicalDice && self.pendingPhysicalDice.length > 0) {
         const val = self._consumePhysicalDie(this.faces);
         if (val !== null) {
+          self._recordEvaluatedDie(true);
           console.log(`[DiceRecon] Direct roll() intercepted -> injecting physical d${this.faces} result: ${val}`);
           const rollResult = { result: val, active: true };
           this.results.push(rollResult);
@@ -891,6 +953,7 @@ class DiceReconClient {
         }
       }
 
+      self._recordEvaluatedDie(false);
       return origRoll.apply(this, arguments);
     };
 
@@ -916,18 +979,20 @@ class DiceReconClient {
       if (typeof origEvaluate !== "function" || origEvaluate._diceReconHooked) continue;
 
       const hookedEvaluate = async function (options = {}) {
-        // 1. Guard against recursive evaluation
-        if (this._diceReconIntercepted || this._evaluated) {
+        // 1. Guard against recursive evaluation or nested sub-rolls inside an already tracked evaluation
+        if (this._diceReconIntercepted || this._evaluated || self._evalStatsStack.length > 0) {
           return origEvaluate.apply(this, arguments);
         }
 
         // 2. Is module active for current user?
         if (!self.isModuleActiveForCurrentUser()) {
+          self._pendingRollMeta = null;
           return origEvaluate.apply(this, arguments);
         }
 
         // 3. Is companion service connected? If offline, roll digitally without blocking
         if (!self.ws || self.ws.readyState !== WebSocket.OPEN) {
+          self._pendingRollMeta = null;
           return origEvaluate.apply(this, arguments);
         }
 
@@ -941,7 +1006,7 @@ class DiceReconClient {
             );
             self.pendingPhysicalDice = [...assigned.map((p) => p.die), ...leftovers.map((p) => p.die)];
           }
-          return origEvaluate.apply(this, arguments);
+          return self._evaluateWithTracking(this, origEvaluate, arguments);
         }
 
         // 5. Is another intercept prompt already running?
@@ -952,13 +1017,15 @@ class DiceReconClient {
         // 6. Is roll interception enabled in settings and physical mode active?
         const interceptEnabled = game.settings.get("dice-recon", "interceptDirectRolls") ?? true;
         if (!interceptEnabled || self.physicalDiceMode === false) {
+          self._pendingRollMeta = null;
           return origEvaluate.apply(this, arguments);
         }
 
         // 9. Extract needed dice terms (handles core Roll, PF2e CheckRoll, PF2e DamageRoll, Alien RPG)
         const needed = self._extractDiceFromRoll(this);
         if (needed.length === 0) {
-          // Roll has no dice (e.g. constant math "5 + 3")
+          // Roll has no supported physical dice (e.g. constant math "5 + 3" or digital-only dice like d3)
+          self._pendingRollMeta = null;
           return origEvaluate.apply(this, arguments);
         }
 
@@ -991,7 +1058,7 @@ class DiceReconClient {
               }
               self._queueChatSnapshots(finalSnaps);
               try {
-                const res = await origEvaluate.apply(rollInstance, evalArgs);
+                const res = await self._evaluateWithTracking(rollInstance, origEvaluate, evalArgs);
                 resolve(res);
               } catch (err) {
                 reject(err);
@@ -1000,8 +1067,9 @@ class DiceReconClient {
             onSkip: async () => {
               self.pendingPhysicalDice = null;
               self._pendingChatSnapshots = null;
+              self._pendingRollMeta = null;
               try {
-                const res = await origEvaluate.apply(rollInstance, evalArgs);
+                const res = await self._evaluateWithTracking(rollInstance, origEvaluate, evalArgs);
                 resolve(res);
               } catch (err) {
                 reject(err);
@@ -1446,6 +1514,13 @@ class DiceReconClient {
       }
       roll._evaluated = true;
       roll._total = data.total;
+      roll._diceReconHasPhysical = true;
+      roll._diceReconFullyPhysical = true;
+      roll.options = {
+        ...(roll.options || {}),
+        _diceReconHasPhysical: true,
+        _diceReconFullyPhysical: true,
+      };
     } catch (err) {
       console.warn("[DiceRecon] Could not construct native Roll object, will use ChatMessage fallback:", err);
       roll = null;
@@ -1460,6 +1535,7 @@ class DiceReconClient {
           flags: {
             "dice-recon": {
               physical: true,
+              fullyPhysical: true,
               rollId: data.roll_id,
               timestamp: data.timestamp,
               dice: data.dice,
@@ -1512,6 +1588,7 @@ class DiceReconClient {
         flags: {
           "dice-recon": {
             physical: true,
+            fullyPhysical: true,
             rollId: data.roll_id,
             timestamp: data.timestamp,
             dice: data.dice,
@@ -1638,9 +1715,47 @@ class DiceReconClient {
     };
   }
 
+  _rollHasDice(roll) {
+    if (!roll || typeof roll !== "object") return false;
+    try {
+      if (Array.isArray(roll.dice) && roll.dice.length > 0) return true;
+    } catch (_) {}
+    const scanTerms = (list) => {
+      if (!Array.isArray(list)) return false;
+      for (const t of list) {
+        if (!t || typeof t !== "object") continue;
+        if (t.faces !== undefined || (Array.isArray(t.results) && t.results.length > 0)) return true;
+        if (Array.isArray(t.dice) && t.dice.length > 0) return true;
+        if (Array.isArray(t.rolls) && t.rolls.some((r) => this._rollHasDice(r))) return true;
+        if (Array.isArray(t.terms) && scanTerms(t.terms)) return true;
+      }
+      return false;
+    };
+    return scanTerms(roll.terms);
+  }
+
+  _extractMessageRolls(message, data) {
+    const raw =
+      (Array.isArray(message?.rolls) && message.rolls.length > 0 ? message.rolls : null) ??
+      (Array.isArray(data?.rolls) && data.rolls.length > 0 ? data.rolls : []);
+    const out = [];
+    for (const item of raw) {
+      if (!item) continue;
+      if (typeof item === "string") {
+        try {
+          const parsed = JSON.parse(item);
+          if (parsed && typeof parsed === "object") out.push(parsed);
+        } catch (_) {}
+      } else if (typeof item === "object") {
+        out.push(item);
+      }
+    }
+    return out;
+  }
+
   /**
    * Hooks ChatMessage creation (for intercepted system rolls) and chat rendering
-   * (for all players & GM across Foundry v11-v14) to attach and display roll snapshots.
+   * (for all players & GM across Foundry v11-v14) to attach physical roll flags and snapshots.
    */
   _hookChatSnapshots() {
     if (DiceReconClient._chatHooksInstalled) return;
@@ -1649,42 +1764,85 @@ class DiceReconClient {
     Hooks.on("preCreateChatMessage", (message, data, options, userId) => {
       try {
         if (userId && game.user?.id && userId !== game.user.id) return;
-        const pending = this._pendingChatSnapshots;
-        if (!pending) return;
-        if (Date.now() > pending.expiresAt) {
-          this._pendingChatSnapshots = null;
-          return;
-        }
 
-        // Skip if standalone roll already attached snapshots
-        const existing = message?.flags?.["dice-recon"]?.snapshots ?? data?.flags?.["dice-recon"]?.snapshots;
-        if (Array.isArray(existing) && existing.length > 0) return;
-
-        // Only attach to messages that carry dice rolls (avoid attaching to unrelated chat text)
+        // Only process messages that carry dice rolls (avoid touching unrelated chat text)
         const hasRolls =
           (Array.isArray(message?.rolls) && message.rolls.length > 0) ||
           (Array.isArray(data?.rolls) && data.rolls.length > 0) ||
           Boolean(message?.isRoll);
         if (!hasRolls) return;
 
-        const snaps = pending.snapshots;
-        this._pendingChatSnapshots = null;
+        const existingFlags = message?.flags?.["dice-recon"] ?? data?.flags?.["dice-recon"] ?? {};
+        const updates = {};
+
+        // 1. Determine physical / fullyPhysical status (works even if rollSnapshotMode is "off")
+        if (typeof existingFlags.fullyPhysical !== "boolean") {
+          const msgRolls = this._extractMessageRolls(message, data);
+          const diceRolls = msgRolls.filter((r) => this._rollHasDice(r));
+          const hasRollTracking = diceRolls.some(
+            (r) =>
+              typeof r?.options?._diceReconFullyPhysical === "boolean" ||
+              typeof r?._diceReconFullyPhysical === "boolean"
+          );
+
+          let isPhysical = false;
+          let fullyPhysical = false;
+          if (hasRollTracking && diceRolls.length > 0) {
+            isPhysical = diceRolls.some((r) =>
+              Boolean(
+                r?.options?._diceReconHasPhysical ??
+                  r?._diceReconHasPhysical ??
+                  r?.options?._diceReconFullyPhysical ??
+                  r?._diceReconFullyPhysical
+              )
+            );
+            fullyPhysical = diceRolls.every((r) =>
+              Boolean(r?.options?._diceReconFullyPhysical ?? r?._diceReconFullyPhysical)
+            );
+            this._pendingRollMeta = null;
+          } else if (this._pendingRollMeta) {
+            if (Date.now() <= this._pendingRollMeta.expiresAt) {
+              isPhysical = Boolean(this._pendingRollMeta.physical);
+              fullyPhysical = Boolean(this._pendingRollMeta.fullyPhysical);
+            }
+            this._pendingRollMeta = null;
+          }
+
+          if (isPhysical) {
+            updates.physical = true;
+            updates.fullyPhysical = fullyPhysical;
+          }
+        }
+
+        // 2. Attach queued roll snapshots if not already attached (e.g. by standalone roll)
+        const pendingSnaps = this._pendingChatSnapshots;
+        if (pendingSnaps) {
+          if (Date.now() > pendingSnaps.expiresAt) {
+            this._pendingChatSnapshots = null;
+          } else if (!Array.isArray(existingFlags.snapshots) || existingFlags.snapshots.length === 0) {
+            updates.physical = true;
+            updates.snapshots = pendingSnaps.snapshots;
+            this._pendingChatSnapshots = null;
+          }
+        }
+
+        if (Object.keys(updates).length === 0) return;
 
         if (typeof message?.updateSource === "function") {
-          message.updateSource({
-            "flags.dice-recon.physical": true,
-            "flags.dice-recon.snapshots": snaps,
-          });
+          const sourceUpdates = {};
+          for (const [k, v] of Object.entries(updates)) {
+            sourceUpdates[`flags.dice-recon.${k}`] = v;
+          }
+          message.updateSource(sourceUpdates);
         } else if (data) {
           data.flags = data.flags || {};
           data.flags["dice-recon"] = {
             ...(data.flags["dice-recon"] || {}),
-            physical: true,
-            snapshots: snaps,
+            ...updates,
           };
         }
       } catch (err) {
-        console.warn("[DiceRecon] Failed to attach roll snapshot in preCreateChatMessage:", err);
+        console.warn("[DiceRecon] Failed to attach roll flags/snapshots in preCreateChatMessage:", err);
       }
     });
 
@@ -1702,6 +1860,82 @@ class DiceReconClient {
     // Compatible with Foundry v11/v12 (renderChatMessage) and v13/v14 (renderChatMessageHTML)
     Hooks.on("renderChatMessageHTML", onRender);
     Hooks.on("renderChatMessage", onRender);
+  }
+
+  _isBypassDiceSoNiceEnabled() {
+    try {
+      return Boolean(game.settings.get("dice-recon", "bypassDiceSoNice") ?? true);
+    } catch (_) {
+      return true;
+    }
+  }
+
+  _isRollFullyPhysical(roll) {
+    if (!roll || typeof roll !== "object") return false;
+    return roll._diceReconFullyPhysical === true || roll.options?._diceReconFullyPhysical === true;
+  }
+
+  _shouldBypassDsn(messageId = null, roll = null) {
+    if (!this._isBypassDiceSoNiceEnabled()) return false;
+    if (messageId) {
+      const msg = game.messages?.get(messageId);
+      const flagVal = msg?.flags?.["dice-recon"]?.fullyPhysical;
+      if (typeof flagVal === "boolean") {
+        return flagVal;
+      }
+    }
+    if (roll && this._isRollFullyPhysical(roll)) {
+      return true;
+    }
+    return false;
+  }
+
+  /**
+   * Hooks Dice So Nice on all clients so 3D animations are skipped for rolls that were
+   * 100% physically handled by Dice Recon (while digital or partially padded rolls still animate).
+   */
+  _hookDiceSoNice() {
+    if (DiceReconClient._dsnHooksInstalled) return;
+    DiceReconClient._dsnHooksInstalled = true;
+
+    const onDsnMessagePreProcess = (messageId, interception) => {
+      try {
+        if (!this._shouldBypassDsn(messageId)) return;
+        if (interception && typeof interception === "object") {
+          interception.willTrigger3DRoll = false;
+        }
+        console.log(`[DiceRecon] Bypassed Dice So Nice animation for fully physical roll (message ${messageId}).`);
+      } catch (err) {
+        console.warn("[DiceRecon] Error in Dice So Nice pre-process hook:", err);
+      }
+    };
+
+    // DSN v5.1+ uses diceSoNiceMessagePreProcess; earlier v5/v4 builds used diceSoNiceMessageProcessed
+    Hooks.on("diceSoNiceMessagePreProcess", onDsnMessagePreProcess);
+    Hooks.on("diceSoNiceMessageProcessed", onDsnMessagePreProcess);
+
+    // Fallback for DSN v4.x or systems/modules invoking game.dice3d.showForRoll directly
+    const wrapDice3d = (dice3d) => {
+      if (!dice3d || typeof dice3d.showForRoll !== "function" || dice3d._diceReconWrapped) return;
+      const self = this;
+      const origShowForRoll = dice3d.showForRoll;
+      dice3d.showForRoll = async function (roll, user, synchronize, whisper, blind, chatMessageID) {
+        if (self._shouldBypassDsn(chatMessageID, roll)) {
+          console.log(
+            `[DiceRecon] Bypassed game.dice3d.showForRoll for fully physical roll${chatMessageID ? ` (message ${chatMessageID})` : ""}.`
+          );
+          return false;
+        }
+        return origShowForRoll.apply(this, arguments);
+      };
+      dice3d._diceReconWrapped = true;
+      console.log("[DiceRecon] Installed Dice So Nice bypass integration.");
+    };
+
+    if (game.dice3d) {
+      wrapDice3d(game.dice3d);
+    }
+    Hooks.on("diceSoNiceReady", (dice3d) => wrapDice3d(dice3d || game.dice3d));
   }
 
   /**

@@ -80,6 +80,7 @@ Not everyone at your virtual table needs a physical dice tray. Dice Recon uses a
 | **Intercept Direct Sheet Rolls** | Client | `true` | Pause sheet clicks, macros, and `/roll` commands to prompt for a physical roll. |
 | **Dice Roll Snapshot in Chat** | Client | `thumbnail` | Show transparent stitched WebP roll snapshots in chat (`thumbnail`, `expanded`, or `off`). |
 | **d2 (Coin Flip) Handling** | Client | `odd_even` | Roll any physical die for `d2`/`dc` rolls (`odd = 1`, `even = 2`), or switch to `digital` to auto-roll `d2` digitally without prompting. |
+| **Bypass Dice So Nice for Physical Rolls** | Client | `true` | Skip Dice So Nice 3D animations when every die in a roll was physically handled by Dice Recon (digital, skipped, or partially padded rolls still animate normally). |
 
 ---
 
