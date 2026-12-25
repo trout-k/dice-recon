@@ -74,10 +74,33 @@ If rolls trigger too slowly, too eagerly, or while dice are still wobbling, tune
 
 ---
 
-## 6. Using Your Phone as a Webcam
+## 6. Using Your Phone as a Camera
 
-A spare phone on a cheap gooseneck mount often beats a built-in laptop webcam in sharpness and low-light clarity:
+A spare phone on a stand or gooseneck mount often beats a built-in laptop webcam in sharpness and low-light clarity.
 
+### Built-in Phone Camera over Local Wi-Fi *(Recommended — No Phone App Needed)*
+Dice Recon includes a built-in local HTTPS phone camera bridge that works directly in iOS Safari and Android Chrome:
+
+1. Make sure your computer and phone are on the **same Wi-Fi network**.
+2. Click **📱 Phone Camera** in the Dice Recon dashboard toolbar to display a pairing **QR code**.
+   - *(If your PC runs a VPN or virtual adapter, use the **Network Interface (LAN IP)** dropdown in the modal to pick your home Wi-Fi address — Dice Recon automatically prioritizes `192.168.x.x` addresses.)*
+   - *(On Windows, if a firewall prompt appears, allow access on **Private networks only**.)*
+3. Scan the QR code with your phone's camera and accept the one-time self-signed certificate prompt:
+   - **iPhone (Safari):** tap **Show Details → Visit this website**.
+   - **Android (Chrome):** tap **Advanced → Proceed**.
+4. Grant camera permission — your phone immediately streams into Dice Recon.
+
+**Phone page controls:**
+- **Lens & Resolution:** Switch between `720p HD` / `1080p FHD` and pick the exact 1× main rear lens if your phone exposes multiple lenses.
+- **🔄 Rotate:** Rotate the feed in `90°` increments (available on both the phone and the desktop modal) — ideal when placing the phone upright in a portrait stand.
+- **⚡ Scan Now:** Trigger an immediate tray scan from your phone.
+- **🔦 Light & 🔍 Zoom:** Shown automatically when your phone browser exposes flashlight or optical/digital zoom controls.
+- **🌙 Dim Screen (Save Battery):** Keeps the camera awake via Wake Lock while darkening the screen for long OLED sessions (tap anywhere to wake).
+
+**Local-only privacy:** The phone server is off by default, binds strictly to your chosen LAN IP, locks to the **first phone** that connects (click **🔑 New QR** in the modal to rotate the token and switch phones), and automatically closes the LAN port when you click **⏹ Stop**, switch back to a USB webcam, quit the app, or leave it idle for 10 minutes.
+
+### Optional USB / Virtual-Webcam Alternatives
+Prefer a wired USB connection or system-wide virtual webcam?
 - **macOS + iPhone:** **Continuity Camera** works natively with zero extra software — just select your iPhone in the Dice Recon camera dropdown.
 - **Windows 11 + Android 10+:** **Phone Link** exposes your Android camera natively as a Windows webcam ([Microsoft guide](https://support.microsoft.com/en-us/windows/apps/phonelink/use-your-mobile-device-s-camera)).
 - **Cross-platform (Android on macOS, iPhone on Windows, older OS versions):** **[Iriun Webcam](https://iriun.net)** works cleanly (Camo and DroidCam are also good alternatives).

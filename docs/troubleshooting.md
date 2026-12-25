@@ -33,7 +33,16 @@ On Mac computers, the first time you launch `dice-recon`, you will see a dialog 
 ### No camera appears in the dropdown (or stream stays black)
 - **macOS:** Check *System Settings → Privacy & Security → Camera* and ensure **DiceRecon** (or your terminal if running from source) is allowed. Click **🔄** next to the camera dropdown to re-scan.
 - **Windows:** Check *Settings → Privacy & security → Camera* and ensure desktop apps are allowed to access the camera. Close Zoom/Discord/OBS if another app has exclusive lock on the webcam.
-- **Phone webcams:** Start the companion app (Phone Link / Iriun) first, then click **🔄** in Dice Recon to refresh the camera list.
+- **Phone webcams (Phone Link / Iriun):** Start the companion app first, then click **🔄** in Dice Recon to refresh the camera list.
+
+### Built-in Phone Camera (Wi-Fi QR) won't connect or shows a browser warning
+- **"Your connection is not private" / certificate warning:** This is expected the first time because Dice Recon generates a local self-signed HTTPS certificate completely offline (mobile browsers require HTTPS for camera access). Tap **Show Details → Visit this website** (iPhone Safari) or **Advanced → Proceed** (Android Chrome). Your browser remembers this exception on the same Wi-Fi IP.
+- **Phone can't reach the page (times out):**
+  1. Confirm both devices are on the **same Wi-Fi network** (not guest Wi-Fi / client-isolated network).
+  2. If your computer uses a VPN, Docker, or virtual network adapter, open **📱 Phone Camera** and pick your home Wi-Fi IP (typically `192.168.x.x`) from the **Network Interface (LAN IP)** dropdown.
+  3. On Windows, make sure **Windows Defender Firewall** allows Dice Recon on **Private networks**.
+- **"Another phone is already paired" (`403`):** For security, each Phone Camera session locks to the first phone that streams. Click **🔑 New QR** in the desktop Phone Camera modal to generate a fresh token and pair a different phone.
+- **Server stopped by itself:** The LAN phone server automatically closes after **10 minutes** with no phone frames (or when you switch to a USB webcam). Click **📱 Phone Camera** again to restart it.
 
 ### Dice aren't being detected when rolled
 - Check the status badge in the top-left of the dashboard:

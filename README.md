@@ -30,7 +30,7 @@ Once running, the dashboard opens automatically at **http://localhost:8765**.
 
 ## 2. Quick Camera Setup
 
-1. Select your webcam or phone camera from the top dropdown (use **Settings `⚙️` → 1920 × 1080** for best `d20` 2-digit readability).
+1. Select your webcam from the top dropdown (use **Settings `⚙️` → 1920 × 1080** for best `d20` 2-digit readability) — **or** click **📱 Phone Camera** to connect your iPhone or Android camera directly over local Wi-Fi via QR code (no third-party phone app required).
 2. **Keep camera tilt at 20° or less from straight overhead** for best accuracy (steep angles cause side faces on `d20` and `d10` dice to point more directly at the lens than the top face) and avoid direct overhead glare on glossy dice.
 3. Click **📐 Box ROI** or **⬡ Polygon ROI** around your dice tray.
 4. If your webcam is mounted on a monitor and shakes slightly, enable **Stabilize Camera**.
@@ -65,7 +65,8 @@ Once running, the dashboard opens automatically at **http://localhost:8765**.
 ---
 
 ## Privacy & Security
-- Runs **100% locally** on `127.0.0.1:8765` (loopback only — never exposed to your local Wi-Fi).
+- Main dashboard and Foundry WebSocket run **100% locally** on `127.0.0.1:8765` (loopback only — never exposed to your local Wi-Fi).
+- The optional **📱 Phone Camera** mode opens an encrypted local HTTPS port (`8766`) bound strictly to your chosen LAN IP only while active, authenticated with a fresh per-session 128-bit token, locked to the first phone that connects, and auto-closed when stopped, switched to a USB camera, or idle for 10 minutes. No video ever leaves your local Wi-Fi.
 - Foundry VTT connections require your per-install local pairing token.
 - User settings (camera, ROI, Discord webhooks) are stored locally in your OS application data directory.
 
@@ -74,13 +75,15 @@ Once running, the dashboard opens automatically at **http://localhost:8765**.
 ## Use of AI
 - This software has been created partially using Gemini.
 
-## Using Your Phone as a Webcam
-1. **Android:**
-   - For Windows 11 and Android 10+, this runs natively via Phone Link: https://support.microsoft.com/en-us/windows/apps/phonelink/use-your-mobile-device-s-camera
-   - For other combinations of versions (and iPhone), Iriun Webcam works well: https://iriun.net (Camo or DroidCam may also work).
-2. **macOS:**
-   - With an iPhone, Continuity Camera works natively as a webcam.
-   - For Android, Iriun Webcam works cleanly.
+## Using Your Phone as a Camera
+1. **Built-in Phone Camera (Recommended — No Third-Party App Needed):**
+   - Click **📱 Phone Camera** in the Dice Recon dashboard toolbar and scan the QR code with your iPhone or Android camera on the same Wi-Fi network.
+   - Accept the one-time local self-signed HTTPS prompt (*Safari: Show Details → Visit this website* / *Chrome: Advanced → Proceed*) and grant camera permission.
+   - Includes `720p`/`1080p` switching, rear lens selector, **🔄 Rotate**, **⚡ Scan Now**, **🔦 Light** / **🔍 Zoom** (when supported), and **🌙 Dim Screen** battery saver.
+2. **Optional USB / Virtual-Webcam Alternatives:**
+   - **macOS + iPhone:** Continuity Camera works natively as a webcam.
+   - **Windows 11 + Android 10+:** Phone Link works natively ([Microsoft guide](https://support.microsoft.com/en-us/windows/apps/phonelink/use-your-mobile-device-s-camera)).
+   - **Cross-platform:** [Iriun Webcam](https://iriun.net) (or Camo / DroidCam) also works cleanly.
 
 ---
 
