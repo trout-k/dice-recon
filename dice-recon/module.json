@@ -21,6 +21,8 @@
     "styles/dice-recon.css"
   ],
   "url": "https://github.com/trout-k/dice-recon",
+  "readme": "https://github.com/trout-k/dice-recon/blob/main/docs/foundry-module.md",
+  "bugs": "https://github.com/trout-k/dice-recon/issues",
   "license": "https://raw.githubusercontent.com/trout-k/dice-recon/main/dice-recon/LICENSE",
   "manifest": "https://raw.githubusercontent.com/trout-k/dice-recon/main/dice-recon/module.json",
   "download": "https://github.com/trout-k/dice-recon/releases/download/foundry-v1.2.2/dice-recon.zip"

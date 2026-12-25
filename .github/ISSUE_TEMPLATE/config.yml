@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Troubleshooting & Setup Guides
+    url: https://github.com/trout-k/dice-recon/blob/main/docs/troubleshooting.md
+    about: Check common fixes for macOS Gatekeeper, Foundry offline pill, Phone Camera Wi-Fi, and glare/angle tips.
+  - name: Q&A & Setup Discussions
+    url: https://github.com/trout-k/dice-recon/discussions
+    about: Ask general setup questions, share camera/tray rigs, or discuss ideas with other players.

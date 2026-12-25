@@ -81,3 +81,10 @@ If you ever want a clean slate for the desktop app, quit Dice Recon (**⏻ Quit*
 - **Linux:** `~/.config/yoro/service_config.json`
 
 On the next launch, Dice Recon generates a fresh config and pairing token (remember to paste the new WebSocket URL into Foundry VTT).
+
+---
+
+## Still Stuck or Found a Bug?
+- **App, Foundry, or Phone Camera bug / feature idea:** Submit it via **[GitHub Issues](https://github.com/trout-k/dice-recon/issues/new/choose)**.
+- **General setup question:** Ask in **[GitHub Discussions](https://github.com/trout-k/dice-recon/discussions)**.
+- **Misread die:** Click **🐞 Report Misread** inside the Roll History panel in the desktop app.

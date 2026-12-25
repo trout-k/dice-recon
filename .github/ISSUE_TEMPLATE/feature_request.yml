@@ -1,0 +1,40 @@
+name: Feature Request
+description: Suggest an improvement, new game system integration, or workflow idea
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - Desktop App / Dashboard
+        - Foundry VTT Module
+        - Built-in Phone Camera
+        - Discord Webhooks
+        - New Dice Type / Recognition
+        - Other
+    validations:
+      required: true
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: What problem or workflow would this improve?
+      description: Explain how you play and what currently feels clunky or missing.
+    validations:
+      required: true
+
+  - type: textarea
+    id: solution
+    attributes:
+      label: Proposed idea
+      description: Describe how you'd like it to work.
+    validations:
+      required: true
+
+  - type: textarea
+    id: context
+    attributes:
+      label: Additional context (optional)
+      description: Game system, screenshots, or examples from other tools.

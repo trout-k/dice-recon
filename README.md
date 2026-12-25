@@ -87,6 +87,13 @@ Once running, the dashboard opens automatically at **http://localhost:8765**.
 
 ---
 
+## Feedback, Bugs & Feature Requests
+- **Bugs & Feature Requests:** Open an issue on **[GitHub Issues](https://github.com/trout-k/dice-recon/issues/new/choose)**.
+- **Questions & Setup Help:** Check the **[Troubleshooting Guide](docs/troubleshooting.md)** or start a thread in **[GitHub Discussions](https://github.com/trout-k/dice-recon/discussions)**.
+- **Misread Dice:** Use the in-app **🐞 Report Misread** button in the Roll History panel — it previews the cropped tray image and sends only the cutout + correction with zero personal info.
+
+---
+
 ## License
 - **Dice Recon Desktop App & Models** (`DiceRecon.app`, `DiceRecon.exe`, Linux binary): **All Rights Reserved — Freeware** ([LICENSE](LICENSE)). Free to use for personal games, monetized streams/videos, and paid GMing. Reselling, repackaging, bundling into other products/services, mirroring, or extracting models without written permission is prohibited.
 - **Foundry VTT Companion Module** (`dice-recon/`): **MIT License** ([dice-recon/LICENSE](dice-recon/LICENSE)).

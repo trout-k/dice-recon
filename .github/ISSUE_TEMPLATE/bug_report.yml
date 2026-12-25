@@ -1,0 +1,68 @@
+name: Bug Report
+description: Report a bug in the Dice Recon desktop app, Foundry VTT module, Phone Camera, or Discord webhooks
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting a bug!
+        > **Misread dice?** Please use the in-app **🐞 Report Misread** button in the Roll History panel instead — it sends the exact cropped dice image directly for model training with zero personal info.
+
+  - type: dropdown
+    id: component
+    attributes:
+      label: Component
+      options:
+        - Desktop App (Dashboard / Vision)
+        - Foundry VTT Module
+        - Built-in Phone Camera (Wi-Fi QR)
+        - Discord Webhooks
+        - Documentation
+    validations:
+      required: true
+
+  - type: dropdown
+    id: os
+    attributes:
+      label: Operating System
+      options:
+        - macOS (Apple Silicon)
+        - Windows (x64)
+        - Linux (x64)
+        - Other / Running from source
+    validations:
+      required: true
+
+  - type: input
+    id: versions
+    attributes:
+      label: Versions
+      description: Dice Recon app version, Foundry module version, Foundry VTT version, and game system (if applicable)
+      placeholder: "e.g. App v1.5.0, Module v1.2.2, Foundry v12, D&D 5e / PF2e / Alien RPG"
+    validations:
+      required: true
+
+  - type: textarea
+    id: description
+    attributes:
+      label: What happened?
+      description: Describe the issue and what you expected to happen.
+    validations:
+      required: true
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Open Dice Recon and select camera...
+        2. Trigger roll in Foundry...
+        3. Observe error...
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: Console / Log output (optional)
+      description: Paste any relevant browser console errors (F12 in Foundry) or screenshots.
+      render: text
