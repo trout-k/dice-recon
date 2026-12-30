@@ -1456,7 +1456,18 @@ class DiceReconClient {
       return;
     }
 
-    // 2. Pre-Roll Buffer: Store physical dice (and snapshot) so next sheet click consumes them immediately
+    const wasShortcutArmed = this._standbyShortcutArmed;
+    this._clearStandbyShortcutState();
+
+    // 2. In On-Demand mode, ignore unsolicited rolls (e.g. desktop app "Scan Now" or "Test Detection")
+    //    unless Foundry explicitly armed a standby roll via the configured shortcut key.
+    const evalMode = game.settings.get("dice-recon", "evalMode") || "on_demand";
+    if (evalMode === "on_demand" && !wasShortcutArmed) {
+      console.log("[DiceRecon] Ignoring unrequested roll in On-Demand mode:", data.summary);
+      return;
+    }
+
+    // 3. Pre-Roll Buffer: Store physical dice (and snapshot) so next sheet click consumes them immediately
     this.pendingPhysicalDice = [...data.dice];
     this._bufferedPreRollSnapshots = data.snapshot
       ? [{ img: data.snapshot, summary: data.summary || "" }]
@@ -1470,8 +1481,6 @@ class DiceReconClient {
     this._updateStatus(this.isConnected);
 
     // 4. Standalone Roll: Post to chat if autoPost is enabled OR user explicitly armed via standby shortcut
-    const wasShortcutArmed = this._standbyShortcutArmed;
-    this._clearStandbyShortcutState();
     const autoPost = game.settings.get("dice-recon", "autoPost");
     if (!autoPost && !wasShortcutArmed) {
       ui.notifications?.info(`Physical roll detected: ${data.summary} = ${data.total}`);
