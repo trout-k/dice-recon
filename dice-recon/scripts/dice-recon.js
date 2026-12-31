@@ -1062,6 +1062,9 @@ class DiceReconClient {
                 resolve(res);
               } catch (err) {
                 reject(err);
+              } finally {
+                self.pendingPhysicalDice = null;
+                self._updateStatus(self.isConnected);
               }
             },
             onSkip: async () => {
@@ -1073,6 +1076,9 @@ class DiceReconClient {
                 resolve(res);
               } catch (err) {
                 reject(err);
+              } finally {
+                self.pendingPhysicalDice = null;
+                self._updateStatus(self.isConnected);
               }
             },
           });
@@ -1467,18 +1473,33 @@ class DiceReconClient {
       return;
     }
 
-    // 3. Pre-Roll Buffer: Store physical dice (and snapshot) so next sheet click consumes them immediately
-    this.pendingPhysicalDice = [...data.dice];
-    this._bufferedPreRollSnapshots = data.snapshot
-      ? [{ img: data.snapshot, summary: data.summary || "" }]
-      : [];
-    clearTimeout(this._pendingDiceTimer);
-    this._pendingDiceTimer = setTimeout(() => {
+    // 2b. Standby Roll Shortcut (e.g. pressing R): immediately disarm the companion camera
+    //     back to Standby and do NOT buffer these already-posted standalone dice into
+    //     pendingPhysicalDice (which left the pill on "Dice Tray: X buffered" and hijacked
+    //     subsequent sheet rolls).
+    if (wasShortcutArmed) {
+      clearTimeout(this._pendingDiceTimer);
       this.pendingPhysicalDice = null;
       this._bufferedPreRollSnapshots = [];
+      if (evalMode === "on_demand") {
+        this.cancelRollEvaluation();
+      }
       this._updateStatus(this.isConnected);
-    }, 20000);
-    this._updateStatus(this.isConnected);
+    } else {
+      // 3. Pre-Roll Buffer (Continuous mode): Store physical dice (and snapshot) so next
+      //    sheet click consumes them immediately
+      this.pendingPhysicalDice = [...data.dice];
+      this._bufferedPreRollSnapshots = data.snapshot
+        ? [{ img: data.snapshot, summary: data.summary || "" }]
+        : [];
+      clearTimeout(this._pendingDiceTimer);
+      this._pendingDiceTimer = setTimeout(() => {
+        this.pendingPhysicalDice = null;
+        this._bufferedPreRollSnapshots = [];
+        this._updateStatus(this.isConnected);
+      }, 20000);
+      this._updateStatus(this.isConnected);
+    }
 
     // 4. Standalone Roll: Post to chat if autoPost is enabled OR user explicitly armed via standby shortcut
     const autoPost = game.settings.get("dice-recon", "autoPost");
