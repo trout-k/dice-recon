@@ -155,10 +155,14 @@ class DiceReconClient {
     this._evalStatsStack = [];
     this._standbyShortcutArmed = false;
     this._standbyShortcutTimer = null;
+    this._digitalBypassUntil = 0;
+    this._digitalBypassDepth = 0;
+    this._digitalBypassHooked = false;
   }
 
   init() {
     this._registerSettings();
+    this._hookDigitalRollBypass();
     this._hookDiceTerm();
     this._hookRollEvaluate();
     this._hookChatSnapshots();
@@ -314,6 +318,87 @@ class DiceReconClient {
       type: Boolean,
       default: true,
     });
+
+    // 15. Skip Chat /roll, Inline Chat Rolls & Simple Dice Roller
+    game.settings.register("dice-recon", "skipChatAndSimpleRoller", {
+      name: "Roll Chat /roll, Inline Rolls & Simple Dice Roller Digitally",
+      hint: "Skip physical tray interception for chat /roll commands, inline [[...]] chat rolls, and Simple Dice Roller so they roll digitally. Use your standby shortcut (default: R) for arbitrary physical rolls.",
+      scope: "client",
+      config: true,
+      type: Boolean,
+      default: true,
+    });
+  }
+
+  _isDigitalBypassEnabled() {
+    try {
+      return game.settings.get("dice-recon", "skipChatAndSimpleRoller") ?? true;
+    } catch (_) {
+      return true;
+    }
+  }
+
+  /**
+   * Hooks chat command submission and Simple Dice Roller UI clicks so /roll,
+   * inline [[...]] chat rolls, and Simple Dice Roller evaluate digitally.
+   */
+  _hookDigitalRollBypass() {
+    if (this._digitalBypassHooked) return;
+    this._digitalBypassHooked = true;
+
+    const CHAT_ROLL_CMD_RE = /^\s*\/(?:r|roll|pr|publicroll|gmr|gmroll|br|broll|blindroll|sr|selfroll)\b/i;
+    const INLINE_ROLL_RE = /\[\[[^\]]+\]\]/;
+
+    Hooks.on("chatMessage", (_chatLog, message) => {
+      if (!this._isDigitalBypassEnabled()) return;
+      if (typeof message !== "string") return;
+      if (CHAT_ROLL_CMD_RE.test(message) || INLINE_ROLL_RE.test(message)) {
+        this._digitalBypassUntil = Math.max(this._digitalBypassUntil, Date.now() + 1000);
+      }
+    });
+
+    if (typeof document !== "undefined" && typeof document.addEventListener === "function") {
+      document.addEventListener(
+        "click",
+        (ev) => {
+          if (!this._isDigitalBypassEnabled()) return;
+          const target = ev?.target;
+          if (!target || typeof target.closest !== "function") return;
+          const isSdr = Boolean(
+            target.closest(
+              '#simple-dice-roller-popup, [id*="simple-dice-roller"], .simple-dice-roller, .sdr-popup, [data-module*="simple-dice-roller"]'
+            )
+          );
+          if (isSdr) {
+            this._digitalBypassUntil = Math.max(this._digitalBypassUntil, Date.now() + 750);
+          }
+        },
+        true
+      );
+    }
+  }
+
+  /**
+   * Returns true if the current Roll.evaluate() call originates from a chat /roll
+   * command, an inline chat [[...]] roll, or Simple Dice Roller (when enabled).
+   */
+  _shouldBypassForDigitalSource() {
+    if (!this._isDigitalBypassEnabled()) return false;
+    if (this._digitalBypassDepth > 0) return true;
+    if (Date.now() <= this._digitalBypassUntil) return true;
+
+    try {
+      const stack = String(new Error().stack || "").toLowerCase();
+      if (
+        stack.includes("/modules/simple-dice-roller") ||
+        stack.includes("simple-dice-roller") ||
+        stack.includes("_processdicecommand")
+      ) {
+        return true;
+      }
+    } catch (_) {}
+
+    return false;
   }
 
   _isD2OddEvenEnabled() {
@@ -918,7 +1003,7 @@ class DiceReconClient {
     // 1. In Foundry v12 / v14: Hook _roll() which is called inside DiceTerm.prototype.roll()
     if (typeof orig_roll === "function") {
       DiceTermClass.prototype._roll = async function (options = {}) {
-        if (self.pendingPhysicalDice && self.pendingPhysicalDice.length > 0) {
+        if (self._digitalBypassDepth === 0 && self.pendingPhysicalDice && self.pendingPhysicalDice.length > 0) {
           const val = self._consumePhysicalDie(this.faces);
           if (val !== null) {
             self._recordEvaluatedDie(true);
@@ -934,7 +1019,7 @@ class DiceReconClient {
     // 2. Also hook roll() to guarantee results.push() across all Foundry versions
     DiceTermClass.prototype.roll = async function (options = {}) {
       if (typeof orig_roll === "function") {
-        if (self.pendingPhysicalDice && self.pendingPhysicalDice.length > 0) {
+        if (self._digitalBypassDepth === 0 && self.pendingPhysicalDice && self.pendingPhysicalDice.length > 0) {
           const res = await origRoll.apply(this, arguments);
           console.log(`[DiceRecon] Native roll() evaluated d${this.faces} = ${this.total} (results:`, this.results, ")");
           return res;
@@ -942,7 +1027,7 @@ class DiceReconClient {
         return origRoll.apply(this, arguments);
       }
 
-      if (self.pendingPhysicalDice && self.pendingPhysicalDice.length > 0) {
+      if (self._digitalBypassDepth === 0 && self.pendingPhysicalDice && self.pendingPhysicalDice.length > 0) {
         const val = self._consumePhysicalDie(this.faces);
         if (val !== null) {
           self._recordEvaluatedDie(true);
@@ -994,6 +1079,17 @@ class DiceReconClient {
         if (!self.ws || self.ws.readyState !== WebSocket.OPEN) {
           self._pendingRollMeta = null;
           return origEvaluate.apply(this, arguments);
+        }
+
+        // 3b. Digital bypass for chat /roll, inline [[...]] chat rolls, and Simple Dice Roller
+        if (self._shouldBypassForDigitalSource()) {
+          self._pendingRollMeta = null;
+          self._digitalBypassDepth += 1;
+          try {
+            return await origEvaluate.apply(this, arguments);
+          } finally {
+            self._digitalBypassDepth = Math.max(0, self._digitalBypassDepth - 1);
+          }
         }
 
         // 4. Are there already pending physical dice? (From pre-roll buffer)
