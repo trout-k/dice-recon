@@ -1,5 +1,7 @@
 # Dice Recon — Physical Dice Recognition for Foundry VTT & Discord
 
+[![Support me on Ko-fi](https://ko-fi.com/img/githubbutton_sm.svg)](https://ko-fi.com/troutk)
+
 Roll real physical polyhedral dice (`d4`, `d6`, `d8`, `d10`, `d12`, `d20`, `d100`) in front of your webcam or phone camera and automatically send settled results — complete with **transparent stitched WebP roll snapshots** — into **Foundry VTT** and **Discord**, running 100% locally on your computer.
 
 ## Documentation
@@ -96,6 +98,7 @@ See the full **[Phone Camera Guide](docs/phone-camera.md)** for setup tips, cont
 - **Bugs & Feature Requests:** Open an issue on **[GitHub Issues](https://github.com/trout-k/dice-recon/issues/new/choose)**.
 - **Questions & Setup Help:** Check the **[Troubleshooting Guide](docs/troubleshooting.md)** or start a thread in **[GitHub Discussions](https://github.com/trout-k/dice-recon/discussions)**.
 - **Misread Dice:** Use the in-app **🐞 Report Misread** button in the Roll History panel — it previews the cropped tray image and sends only the cutout + correction with zero personal info.
+- **Support Development:** Dice Recon is completely free. If it saves you time at the table and you'd like to help cover development & training costs, you can **[Support me on Ko-fi](https://ko-fi.com/troutk)**.
 
 ---
 
