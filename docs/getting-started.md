@@ -77,7 +77,9 @@ At the moment, only numeral dice are supported. Proprietary dice like those used
 
 Dice with special symbols in the 1/20 face, for example, won't work either (I'm looking at you, Pirate Borg box dice). The only exception to this rule are pip-face d6s, which are compatible with the `dice-recon` dice reader.
 
-Currently, only pyramidal d4s are supported, as these are the most common. If there is enough demand for them, bullet and teardrop style d4s can be added to the engine.
+Currently, `dice-recon` only works with pyramidal d4s, as these are the most common. If there is enough demand for them, bullet and teardrop style d4s can be added to the engine.
+
+For d2 dice, you can roll any dice and `dice-recon` will use an odd/even rule.
 
 
 ---
