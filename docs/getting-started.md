@@ -1,4 +1,4 @@
-> [← Back to README](../README.md) · **Getting Started** · [Camera & Lighting](camera-and-lighting.md) · [Foundry VTT Module](foundry-module.md) · [Discord & Dashboard Tools](discord-and-tools.md) · [Troubleshooting](troubleshooting.md)
+> [← Back to README](../README.md) · **Getting Started** · [Camera & Lighting](camera-and-lighting.md) · [Phone Camera](phone-camera.md) · [Settings & Configuration](settings-and-configuration.md) · [Foundry VTT Module](foundry-module.md) · [Discord & Dashboard Tools](discord-and-tools.md) · [Troubleshooting](troubleshooting.md) · [AI Use](ai-use.md)
 
 # Getting Started
 
@@ -25,9 +25,9 @@ When launched, your default browser opens the live dashboard at **http://localho
 
 ### Where Your Settings Live
 Settings (camera choice, resolution, tray ROI, motion tuning, Discord webhooks, and your local Foundry pairing token) are stored outside the app bundle so they survive upgrades:
-- **macOS:** `~/Library/Application Support/YORO/service_config.json`
-- **Windows:** `%APPDATA%\YORO\service_config.json`
-- **Linux:** `~/.config/yoro/service_config.json`
+- **macOS:** `~/Library/Application Support/Dice Recon/service_config.json`
+- **Windows:** `%APPDATA%\Dice Recon\service_config.json`
+- **Linux:** `~/.config/dice-recon/service_config.json`
 
 ### Shutting Down Cleanly
 Click **⏻ Quit** in the top-right corner of the dashboard to stop the camera and shut down the background server completely.
@@ -65,8 +65,8 @@ Each Dice Recon installation generates a random local authentication token so ot
 Want to verify Foundry VTT or Discord integration before mounting your webcam?
 
 1. In the Dice Recon dashboard, click **🧪 Test Rolls** in the camera toolbar (or start the app from a terminal with `--test-images`).
-2. Trigger a roll in Foundry (e.g., `/r 2d20` or `/r 4d6`) — or test standalone posting.
-3. Click **🎲 Roll 2d20**, **🎲 Roll 4d6**, or **🎲 Roll 1d100 + 1d10** in the Test Rolls bar to run real dice images through the full AI pipeline and broadcast the roll (including transparent stitched WebP snapshots) into Foundry and Discord.
+2. Trigger a roll in Foundry (e.g., from a character sheet or by pressing **`R`**) — or test standalone posting.
+3. Click **🎲 Roll 2d20**, **🎲 Roll 4d6**, or **🎲 Roll 1d100 + 1d10** in the Test Rolls bar to run synthetic dice images through the full AI pipeline and broadcast the roll (including transparent stitched WebP snapshots) into Foundry and Discord.
 4. When finished, pick your physical webcam again from the camera dropdown — your saved physical tray ROI is restored automatically.
 
 ---

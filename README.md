@@ -7,10 +7,13 @@ Roll real physical polyhedral dice (`d4`, `d6`, `d8`, `d10`, `d12`, `d20`, `d100
 | Guide | What's Inside |
 | :--- | :--- |
 | **[Getting Started](docs/getting-started.md)** | Installing the desktop app & Foundry module (v11–v14), pairing tokens, camera-free test rolls, supported dice |
-| **[Camera & Lighting](docs/camera-and-lighting.md)** | `≤20°` overhead angle tip, avoiding specular glare, Box/Polygon ROI, motion tuning, phone webcams |
+| **[Camera & Lighting](docs/camera-and-lighting.md)** | `≤20°` overhead angle tip, avoiding specular glare, framing & tray surfaces |
+| **[Phone Camera](docs/phone-camera.md)** | Built-in local Wi-Fi QR phone camera, controls, privacy, and USB/virtual-webcam alternatives |
+| **[Settings & Configuration](docs/settings-and-configuration.md)** | Main window controls, Box/Polygon ROI, roll history, motion tuning, and desktop settings reference |
 | **[Foundry VTT Module](docs/foundry-module.md)** | Direct roll interception, sequential multi-throw rolls, pre-roll buffer, transparent chat snapshots, GM user config, full settings reference |
 | **[Discord & Dashboard Tools](docs/discord-and-tools.md)** | Multi-channel Discord webhooks, stitched WebP cutouts, `🧪 Test Rolls`, `🐞 Report Misread`, local snapshots |
 | **[Troubleshooting & FAQ](docs/troubleshooting.md)** | Offline pill fixes, player activation, camera permissions, glare/tilt tips, config reset |
+| **[AI Use Disclosure](docs/ai-use.md)** | Transparency note on how AI was used in building Dice Recon |
 
 ---
 
@@ -33,8 +36,8 @@ Once running, the dashboard opens automatically at **http://localhost:8765**.
 1. Select your webcam from the top dropdown (use **Settings `⚙️` → 1920 × 1080** for best `d20` 2-digit readability) — **or** click **📱 Phone Camera** to connect your iPhone or Android camera directly over local Wi-Fi via QR code (no third-party phone app required).
 2. **Keep camera tilt at 20° or less from straight overhead** for best accuracy (steep angles cause side faces on `d20` and `d10` dice to point more directly at the lens than the top face) and avoid direct overhead glare on glossy dice.
 3. Click **📐 Box ROI** or **⬡ Polygon ROI** around your dice tray.
-4. If your webcam is mounted on a monitor and shakes slightly, enable **Stabilize Camera**.
-5. No camera handy yet? Click **🧪 Test Rolls** in the dashboard toolbar to test Foundry VTT and Discord with bundled real-dice images.
+4. If your webcam is mounted on an unstable surface, enable **Stabilize Camera**.
+5. If you want to simply test the Discord/Foundry integration, click **🧪 Test Rolls** in the dashboard toolbar to use synthetic pre-loaded images.
 
 ---
 
@@ -73,9 +76,11 @@ Once running, the dashboard opens automatically at **http://localhost:8765**.
 ---
 
 ## Use of AI
-- This software has been created partially using Gemini.
+- This software has been created using Gemini. See **[AI Use](docs/ai-use.md)**.
 
 ## Using Your Phone as a Camera
+See the full **[Phone Camera Guide](docs/phone-camera.md)** for setup tips, controls, and frame-rate notes.
+
 1. **Built-in Phone Camera (Recommended — No Third-Party App Needed):**
    - Click **📱 Phone Camera** in the Dice Recon dashboard toolbar and scan the QR code with your iPhone or Android camera on the same Wi-Fi network.
    - Accept the one-time local self-signed HTTPS prompt (*Safari: Show Details → Visit this website* / *Chrome: Advanced → Proceed*) and grant camera permission.

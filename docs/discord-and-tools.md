@@ -1,4 +1,4 @@
-> [← Back to README](../README.md) · [Getting Started](getting-started.md) · [Camera & Lighting](camera-and-lighting.md) · [Foundry VTT Module](foundry-module.md) · **Discord & Dashboard Tools** · [Troubleshooting](troubleshooting.md)
+> [← Back to README](../README.md) · [Getting Started](getting-started.md) · [Camera & Lighting](camera-and-lighting.md) · [Phone Camera](phone-camera.md) · [Settings & Configuration](settings-and-configuration.md) · [Foundry VTT Module](foundry-module.md) · **Discord & Dashboard Tools** · [Troubleshooting](troubleshooting.md) · [AI Use](ai-use.md)
 
 # Discord Webhooks & Dashboard Tools
 
@@ -20,21 +20,21 @@ Dice Recon posts clean rich embeds to one or more Discord channels with:
    - You can add multiple channels and individually check/uncheck which ones are active.
 4. Click **🧪 Test** to verify delivery with a sample embed.
 5. Customize **Webhook Display Name** (default: `Dice Recon`) and toggle **Attach Cutout Photo** if desired.
-6. Enable **Discord** (in Settings or via the dashboard toggle) and click **Save & Apply**.
+6. Click **Save & Apply**.
 
-> **Tip for Discord-only play:** Set **Evaluation Mode** to **Continuous** in **Settings (`⚙️`)** so Dice Recon watches your tray continuously without waiting for Foundry VTT to arm it.
+Unlike Foundry, there is no call from Discord to trigger a roll, so for the integration to work, you need to click the **🎯 Monitor Tray** button in the main window so that `dice-recon` operates in continuous mode.
 
 ---
 
 ## 2. Camera-Free Test Rolls (`🧪 Test Rolls`)
 
-Bundled inside the app are three real-dice test images (`2d20`, `4d6`, and `1d100 + 1d10`) so you can test Foundry VTT chat cards, sequential roll stitching, or Discord webhooks without a camera connected:
+Bundled inside the app are three synthetic dice test images (`2d20`, `4d6`, and `1d100 + 1d10`) so you can test Foundry VTT chat cards, sequential roll stitching, or Discord webhooks without a camera connected:
 
 - Click **🧪 Test Rolls** in the camera toolbar to reveal the preset bar:
-  - **🎲 Roll 2d20** (`d20=6 + d20=18`)
-  - **🎲 Roll 4d6** (`d6=4 + d6=1 + d6=5 + d6=6`, pip dice)
-  - **🎲 Roll 1d100 + 1d10** (`d100=36`, paired tens + ones)
-- You can also launch the desktop app directly into test mode via `--test-images` (or `--demo`), or pick `🧪 Test Image: ...` from the camera dropdown.
+  - **🎲 Roll 2d20** (two `d20` dice)
+  - **🎲 Roll 4d6** (four `d6` dice)
+  - **🎲 Roll 1d100 + 1d10** (paired percentile tens + ones)
+- You can also launch the desktop app directly into test mode via `--test-images` (or `--demo`).
 - Switching back to your physical camera automatically restores your saved tray ROI.
 
 ---

@@ -1,4 +1,4 @@
-> [← Back to README](../README.md) · [Getting Started](getting-started.md) · [Camera & Lighting](camera-and-lighting.md) · [Foundry VTT Module](foundry-module.md) · [Discord & Dashboard Tools](discord-and-tools.md) · **Troubleshooting**
+> [← Back to README](../README.md) · [Getting Started](getting-started.md) · [Camera & Lighting](camera-and-lighting.md) · [Phone Camera](phone-camera.md) · [Settings & Configuration](settings-and-configuration.md) · [Foundry VTT Module](foundry-module.md) · [Discord & Dashboard Tools](discord-and-tools.md) · **Troubleshooting** · [AI Use](ai-use.md)
 
 # Troubleshooting & FAQ
 
@@ -36,6 +36,7 @@ On Mac computers, the first time you launch `dice-recon`, you will see a dialog 
 - **Phone webcams (Phone Link / Iriun):** Start the companion app first, then click **🔄** in Dice Recon to refresh the camera list.
 
 ### Built-in Phone Camera (Wi-Fi QR) won't connect or shows a browser warning
+*(See also **[Using Your Phone as a Camera](phone-camera.md)** for full setup steps.)*
 - **"Your connection is not private" / certificate warning:** This is expected the first time because Dice Recon generates a local self-signed HTTPS certificate completely offline (mobile browsers require HTTPS for camera access). Tap **Show Details → Visit this website** (iPhone Safari) or **Advanced → Proceed** (Android Chrome). Your browser remembers this exception on the same Wi-Fi IP.
 - **Phone can't reach the page (times out):**
   1. Confirm both devices are on the **same Wi-Fi network** (not guest Wi-Fi / client-isolated network).
@@ -46,12 +47,12 @@ On Mac computers, the first time you launch `dice-recon`, you will see a dialog 
 
 ### Dice aren't being detected when rolled
 - Check the status badge in the top-left of the dashboard:
-  - **`STATUS: DORMANT`** means `Evaluation Mode` is `on_demand` and Foundry hasn't requested a roll yet. Either trigger a roll in Foundry, click **🎯 Test Detection (Arm)**, or switch to **Continuous** mode in **Settings (`⚙️`)**.
+  - **`STATUS: DORMANT`** means Foundry hasn't requested a roll yet and continuous monitoring is off. Either trigger a roll in Foundry, click **🎯 Monitor Tray** in the dashboard controls bar, or switch **Detector Evaluation Mode** to **Continuous** in Foundry VTT Module Settings.
 - Confirm your **Box/Polygon ROI** actually covers where the dice landed (click **🔄 Reset ROI** and redraw if the camera moved).
 
 ### Phantom rolls trigger when nothing is moving
 - **Monitor/desk shake:** Enable **Stabilize Camera** in the dashboard controls bar.
-- **Noisy low-light webcam or LED flicker:** Open **Settings (`⚙️`)** and slightly raise **Motion Threshold** (e.g., `25 → 35`) or **Min Motion Fraction** (`0.0020 → 0.0040`).
+- **Noisy low-light webcam or LED flicker:** Open **Settings (`⚙️`)** (see **[Settings & Configuration](settings-and-configuration.md)**) and slightly raise **Pixel Brightness Threshold** (e.g., `25 → 35`) or **Minimum Area Change** (`0.20% → 0.40%`).
 
 ---
 
@@ -76,9 +77,9 @@ On Mac computers, the first time you launch `dice-recon`, you will see a dialog 
 ## Resetting Configuration
 
 If you ever want a clean slate for the desktop app, quit Dice Recon (**⏻ Quit**) and delete `service_config.json`:
-- **macOS:** `~/Library/Application Support/YORO/service_config.json`
-- **Windows:** `%APPDATA%\YORO\service_config.json`
-- **Linux:** `~/.config/yoro/service_config.json`
+- **macOS:** `~/Library/Application Support/Dice Recon/service_config.json`
+- **Windows:** `%APPDATA%\Dice Recon\service_config.json`
+- **Linux:** `~/.config/dice-recon/service_config.json`
 
 On the next launch, Dice Recon generates a fresh config and pairing token (remember to paste the new WebSocket URL into Foundry VTT).
 
@@ -88,3 +89,8 @@ On the next launch, Dice Recon generates a fresh config and pairing token (remem
 - **App, Foundry, or Phone Camera bug / feature idea:** Submit it via **[GitHub Issues](https://github.com/trout-k/dice-recon/issues/new/choose)**.
 - **General setup question:** Ask in **[GitHub Discussions](https://github.com/trout-k/dice-recon/discussions)**.
 - **Misread die:** Click **🐞 Report Misread** inside the Roll History panel in the desktop app.
+
+---
+
+Next: [AI Use Disclosure →](ai-use.md)
+

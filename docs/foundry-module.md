@@ -1,15 +1,20 @@
-> [← Back to README](../README.md) · [Getting Started](getting-started.md) · [Camera & Lighting](camera-and-lighting.md) · **Foundry VTT Module** · [Discord & Dashboard Tools](discord-and-tools.md) · [Troubleshooting](troubleshooting.md)
+> [← Back to README](../README.md) · [Getting Started](getting-started.md) · [Camera & Lighting](camera-and-lighting.md) · [Phone Camera](phone-camera.md) · [Settings & Configuration](settings-and-configuration.md) · **Foundry VTT Module** · [Discord & Dashboard Tools](discord-and-tools.md) · [Troubleshooting](troubleshooting.md) · [AI Use](ai-use.md)
 
 # Foundry VTT Module Guide
 
 The `dice-recon` Foundry module (**v1.2.0+**, Foundry **v11 – v14**) intercepts native Foundry `Roll` evaluation seamlessly — similar to how visual dice modules hook rolls — so character sheets, attack/damage macros, `/roll` chat commands, PF2e Check/Damage rolls, and Alien RPG push rolls all work out of the box.
 
+When you activate the module and reload the Foundry instance, you will see a window asking for permission to access other services on this device. Click `Allow`:
+
+![Foundry permission prompt](imgs/foundry_perm.jpg)
+
 ---
+
 
 ## 1. Rolling Workflows
 
 ### Direct Roll Interception (Default)
-Whenever you trigger a roll in Foundry (from a character sheet, macro, or `/r 1d20 + 5`):
+Whenever you trigger a roll in Foundry (from a character sheet or macro — chat `/roll` commands, inline `[[...]]` rolls, and Simple Dice Roller roll digitally by default unless changed in settings):
 1. Dice Recon pauses digital evaluation, arms your local camera app for 60 seconds, and displays a floating **🎲 Physical Dice Roll** prompt showing the exact dice needed (e.g., `1 d20` or `2 d6 + 1 d8`).
 2. Roll your physical dice in the tray. Once they settle, Dice Recon injects the real die values directly into Foundry's native `Roll` object so all modifiers, crits, advantage/disadvantage (`2d20kh`), and system automation resolve normally.
 3. From the prompt HUD you can also:
@@ -51,11 +56,11 @@ When **Dice Roll Snapshot in Chat** is enabled (default: **Compact Thumbnail**):
 
 ---
 
-## 3. Multi-Player Worlds (GM Setup)
+## 3. Multi-Player `dice-recon`
 
 Not everyone at your virtual table needs a physical dice tray. Dice Recon uses a two-level activation check so players without cameras are never interrupted:
 
-1. **GM World Setting (`Configure Active Users`)**:
+1. **World Setting (`Configure Active Users`)**:
    - Open **Configure Settings → Module Settings → Dice Recon → Select Users with Physical Tray**.
    - Check only the players (and/or GM) who have a physical dice camera setup and click **Save Active Users**.
    - Unchecked players roll digitally as usual and their browser never attempts to connect to `localhost:8765`.
@@ -81,6 +86,7 @@ Not everyone at your virtual table needs a physical dice tray. Dice Recon uses a
 | **Dice Roll Snapshot in Chat** | Client | `thumbnail` | Show transparent stitched WebP roll snapshots in chat (`thumbnail`, `expanded`, or `off`). |
 | **d2 (Coin Flip) Handling** | Client | `odd_even` | Roll any physical die for `d2`/`dc` rolls (`odd = 1`, `even = 2`), or switch to `digital` to auto-roll `d2` digitally without prompting. |
 | **Bypass Dice So Nice for Physical Rolls** | Client | `true` | Skip Dice So Nice 3D animations when every die in a roll was physically handled by Dice Recon (digital, skipped, or partially padded rolls still animate normally). |
+| **Roll Chat `/roll`, Inline Rolls & Simple Dice Roller Digitally** | Client | `true` | Skip physical tray interception for chat `/roll` commands, inline `[[...]]` chat rolls, and Simple Dice Roller so they roll digitally (use the `R` standby shortcut for arbitrary physical rolls). |
 
 ---
 
