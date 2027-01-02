@@ -2,15 +2,14 @@
   "id": "dice-recon",
   "title": "Dice Recon (Physical Tray Scanner)",
   "description": "Bridges physical camera dice rolled in your tray into Foundry VTT chat in real time.",
-  "version": "1.2.5",
+  "version": "1.2.6",
   "compatibility": {
     "minimum": "11",
-    "verified": "14",
-    "maximum": "14"
+    "verified": "14"
   },
   "authors": [
     {
-      "name": "thisiskilgore@gmail.com",
+      "name": "trout-k",
       "url": "https://ko-fi.com/troutk",
       "flags": {}
     }
@@ -26,5 +25,5 @@
   "bugs": "https://github.com/trout-k/dice-recon/issues",
   "license": "https://raw.githubusercontent.com/trout-k/dice-recon/main/dice-recon/LICENSE",
   "manifest": "https://raw.githubusercontent.com/trout-k/dice-recon/main/dice-recon/module.json",
-  "download": "https://github.com/trout-k/dice-recon/releases/download/foundry-v1.2.5/dice-recon.zip"
+  "download": "https://github.com/trout-k/dice-recon/releases/download/foundry-v1.2.6/dice-recon.zip"
 }
